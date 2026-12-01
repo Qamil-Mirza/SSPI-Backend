@@ -1131,6 +1131,10 @@ scores are reproduced bit for bit):
 Columns: `item_code`, `item_type` (`SSPI`, `Pillar` or `Category`),
 `country_code`, `year`, `score`, `imputed`.
 
+To see how much the rankings depend on these rules (and on goalposts, weights
+and imputed scores), open `notebooks/sensitivity_analysis.ipynb`: it changes
+one choice at a time and measures how far each country's rank moves.
+
 ## Metadata without a database
 
 ```python

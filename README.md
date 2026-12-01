@@ -1,55 +1,47 @@
 # sspi-backend
 
-Backend and research data platform for the Sustainable and Shared-Prosperity
-Policy Index (SSPI). Python 3.11+, PostgreSQL, pandas at the researcher boundary.
+Data and scoring for the Sustainable and Shared-Prosperity Policy Index (SSPI):
+sources are stored in PostgreSQL, scored the way the legacy SSPI scores them,
+and read back as pandas DataFrames.
 
-## For research assistants
+## Use it
 
 ```python
 from sspi import SSPI
 
 sspi = SSPI()
-
-df = sspi.query(
-    indicators=["BIODIV"],
-    countries=["MYS", "AUT"],
-    years=(2000, 2023),
-)
+sspi.query(indicators=["BIODIV"], countries=["MYS", "AUT"], years=(2000, 2023))
+sspi.query(items=["SSPI", "SUS", "ECO"], countries=["MYS"])   # overall, pillar and category scores
 ```
 
-`query()` reads what is already stored in PostgreSQL and returns a tidy pandas
-DataFrame. It never fetches from a source API and never recomputes anything.
-Refreshing data (`ingest()`) and recomputing indicator scores (`run()`) are
-separate, explicit calls that most analysis sessions never need.
+`query()` only reads what is stored. Three explicit calls change what is stored:
 
-- [Setup: from a fresh clone to your first query](docs/setup.md)
-- [Researcher guide: query, ingest, run, and what the data means](docs/researcher-guide.md)
-- [Troubleshooting first-run errors](docs/troubleshooting.md)
-
-## V1 scope
-
-| Ingestible datasets | Executable indicators |
+| Call | Does |
 |---|---|
-| 14 UN SDG datasets, 4 FAOSTAT Land Use datasets, 2 FAOSTAT Food Balances datasets, 1 EPI dataset, 2 WID datasets, 2 World Bank datasets, 2 ILO datasets and 8 IEA datasets, listed in the [researcher guide](docs/researcher-guide.md#v1-support) | `BIODIV`, `REDLST`, `CHMPOL`, `WATMAN`, `NITROG`, `DEFRST`, `CARBON`, `ISHRAT`, `GINIPT` (after `ISHRAT`), `EMPLOY`, `COLBAR`, `ALTNRG`, `NRGINT`, `AIRPOL`, `BEEFMK`, `COALPW`, `GTRANS` |
+| `sspi.ingest("UNSDG_MARINE")` | refreshes a dataset from its source |
+| `sspi.run("BIODIV")` | recomputes one indicator's scores |
+| `sspi.aggregate()` | recomputes category, pillar and SSPI scores from the indicator scores |
 
-The metadata catalog describes 88 datasets and 57 indicators; only the ones
-above have a working data path today. See the [known limitations](docs/researcher-guide.md#known-limitations).
+## Read next
 
-## For maintainers and methodology reviewers
+- [Setup](docs/setup.md): from a fresh clone to your first query
+- [Researcher guide](docs/researcher-guide.md): every call, what each indicator
+  means, and what can be run today
+- [Sensitivity analysis notebook](notebooks/sensitivity_analysis.ipynb): how
+  much the rankings depend on methodology choices; runs without a database
+  (`pip install -e ".[notebooks]"`, then `jupyter lab notebooks/`)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Methodology questions](docs/methodology-conflicts.md): open questions for
+  methodology review
+- [Migration parity](docs/indicator-migration.md): how each result is checked
+  against the legacy SSPI
 
-- [Methodology conflicts and questions for review](docs/methodology-conflicts.md):
-  open questions found during migration, where legacy sources disagree. These
-  are questions for review, not necessarily bugs.
-- [Indicator migration: the parity gate](docs/indicator-migration.md): what
-  must match the legacy backend before an indicator counts as migrated.
-
-## Development
+## Develop
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env            # then edit DATABASE_URL if needed
-docker compose up -d            # local PostgreSQL, or use your own server
+cp .env.example .env            # set DATABASE_URL
 alembic upgrade head            # create the tables
-pytest                          # PostgreSQL tests skip unless SSPI_TEST_DATABASE_URL is set
+python -m pytest -q             # database tests run when SSPI_TEST_DATABASE_URL is set
 ```

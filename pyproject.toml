@@ -27,6 +27,10 @@ dependencies = [
 dev = [
     "pytest",
 ]
+notebooks = [
+    "jupyterlab",
+    "matplotlib",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
