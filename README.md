@@ -25,8 +25,10 @@ sspi.query(items=["SSPI", "SUS", "ECO"], countries=["MYS"])   # overall, pillar 
 ## Read next
 
 - [Setup](docs/setup.md): from a fresh clone to your first query
-- [Researcher guide](docs/researcher-guide.md): every call, what each indicator
-  means, and what can be run today
+- [Researcher guide](docs/researcher-guide.md): how the data flows, what each
+  indicator means, and what can be run today
+- [`SSPI` reference](docs/sspi-reference.md): every method, its arguments,
+  results and errors, with examples
 - [Sensitivity analysis notebook](notebooks/sensitivity_analysis.ipynb): how
   much the rankings depend on methodology choices; runs without a database
   (`pip install -e ".[notebooks]"`, then `jupyter lab notebooks/`)

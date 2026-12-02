@@ -3,6 +3,9 @@
 This page assumes [setup](setup.md) is done: the package is installed,
 `DATABASE_URL` is configured and `alembic upgrade head` has run.
 
+For every method's arguments, results and errors in one place, see the
+[`SSPI` reference](sspi-reference.md).
+
 ## The one idea to keep in mind
 
 Data moves through four stages. Each is a separate, explicit call, and
