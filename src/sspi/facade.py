@@ -100,6 +100,7 @@ def _input_summary(o: Observation) -> dict[str, Any]:
         "unit": o.unit,
         "imputed": bool(o.provenance.get("imputed", False)),
         "imputation_method": o.provenance.get("imputation_method"),
+        "adjusted_by": tuple(o.provenance.get("adjusted_by") or ()),
     }
 
 

@@ -27,7 +27,7 @@ WAVES = {2011, 2014, 2017, 2021, 2022, 2024}
 
 @pytest.fixture(scope="module")
 def result():
-    return compute_indicator(registry.get("PUBACC"), normalized()["WB_PUBACC"].observations)
+    return compute_indicator(registry.baseline("PUBACC"), normalized()["WB_PUBACC"].observations)
 
 
 def test_dataset_is_findex_account_ownership_among_adults():
@@ -52,7 +52,7 @@ def test_only_survey_wave_years_are_published():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("PUBACC")
+    definition = registry.baseline("PUBACC")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(WB_PUBACC, 0, 100)" and CASES["methodology_score_function"] == "Score = goalpost(WB_PUBACC, 0, 100)"
     assert CASES["goalposts"] == [0, 100] == list(definition.goalposts)
@@ -85,4 +85,4 @@ def test_the_score_function_matches_the_legacy_closure_on_edge_inputs(case):
 
 
 def test_an_empty_dataset_scores_nothing():
-    assert CASES["empty_dataset"]["observed_scores"] == [] and compute_indicator(registry.get("PUBACC"), ()).scores == ()
+    assert CASES["empty_dataset"]["observed_scores"] == [] and compute_indicator(registry.baseline("PUBACC"), ()).scores == ()

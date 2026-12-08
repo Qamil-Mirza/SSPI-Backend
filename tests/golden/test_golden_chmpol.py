@@ -34,13 +34,13 @@ def observations():
     catalog = MetadataCatalog.load()
     (fixture_path,) = source_fixtures(CASES)
     rows = json.loads(fixture_path.read_text())["data"]
-    results, _ = fetch_and_normalize(resolve_datasets(list(registry.get("CHMPOL").dataset_codes), catalog), _RowsClient(rows), metadata=catalog)
+    results, _ = fetch_and_normalize(resolve_datasets(list(registry.baseline("CHMPOL").dataset_codes), catalog), _RowsClient(rows), metadata=catalog)
     return [o for _, result in results for o in result.observations]
 
 
 @pytest.fixture(scope="module")
 def result(observations):
-    return compute_indicator(registry.get("CHMPOL"), observations, recipients=())
+    return compute_indicator(registry.baseline("CHMPOL"), observations, recipients=())
 
 
 def test_golden_file_records_the_legacy_facts():

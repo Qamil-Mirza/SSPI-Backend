@@ -25,7 +25,7 @@ from tests.golden.parity import INDICATOR_CASES, INTENTIONAL_DIVERGENCES, PENDIN
 
 SSPI67 = tuple(CountryCatalog.load().group("SSPI67").members)
 GOLDEN = load_cases(INDICATOR_CASES["BEEFMK"])
-DEFINITION = registry.get("BEEFMK")
+DEFINITION = registry.baseline("BEEFMK")
 
 
 @pytest.fixture(scope="module")

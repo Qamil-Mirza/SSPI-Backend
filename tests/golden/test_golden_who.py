@@ -92,7 +92,7 @@ def normalized(indicator):
 
 @cache
 def run(indicator):
-    return compute_indicator(registry.get(indicator), normalized(indicator).observations)
+    return compute_indicator(registry.baseline(indicator), normalized(indicator).observations)
 
 
 def scores(indicator):
@@ -139,7 +139,7 @@ def test_no_real_who_file_is_in_the_repository_tree():
 
 @pytest.mark.parametrize("indicator", INDICATORS)
 def test_golden_files_record_the_legacy_facts(indicator):
-    definition, case, source = registry.get(indicator), indicator_case(indicator), CATALOG.dataset(f"WHO_{indicator}").source
+    definition, case, source = registry.baseline(indicator), indicator_case(indicator), CATALOG.dataset(f"WHO_{indicator}").source
     code = INDICATORS[indicator]
     assert (source.organization_code, source.query_code, source.organization_series_code, source.dimensions) == ("WHO", code, code, None)
     assert dataset_case(indicator)["source_indicator"] == code and f"WHO_{indicator}" in SUPPORTED_DATASETS
@@ -225,7 +225,7 @@ def test_imputed_scores_match_the_impute_route(indicator):
 
 
 def test_dptcov_imputes_nothing():
-    assert run("DPTCOV").imputed_scores == () and registry.get("DPTCOV").imputation is None
+    assert run("DPTCOV").imputed_scores == () and registry.baseline("DPTCOV").imputation is None
     d = scores("DPTCOV")
     assert sorted(y for c, y in d if c == "QMB") == [2012, 2014, 2019] and [y for c, y in d if c == "QMC"] == [2017]  # gaps and late starts stay empty
 
@@ -268,7 +268,7 @@ def test_atbrth_raises_when_a_listed_recipient_has_data():
     """No precedence is decided between a hard-coded recipient's mean and its own data (ATBRTH-1)."""
     gbr = Observation("WHO_ATBRTH", "GBR", 2019, 99.1, "Percent", {})
     with pytest.raises(ImputationError, match=r"\['GBR'\] now have observed WHO_ATBRTH rows"):
-        compute_indicator(registry.get("ATBRTH"), (*normalized("ATBRTH").observations, gbr))
+        compute_indicator(registry.baseline("ATBRTH"), (*normalized("ATBRTH").observations, gbr))
 
 
 def test_physpc_series_fill():
@@ -288,11 +288,11 @@ def test_physpc_series_fill():
 def test_empty_datasets_behave_as_legacy():
     assert indicator_case("ATBRTH")["empty_dataset"] == {"observed_scores": [], "imputed_scores": None, "legacy_impute_error": "ValueError: Reference data cannot be empty."}
     with pytest.raises(ImputationError, match="reference data for WHO_ATBRTH/CHE is empty"):
-        compute_indicator(registry.get("ATBRTH"), ())
+        compute_indicator(registry.baseline("ATBRTH"), ())
     assert indicator_case("PHYSPC")["empty_dataset"] == {"observed_scores": [], "imputed_scores": [], "legacy_impute_error": None}
     assert indicator_case("DPTCOV")["empty_dataset"] == {"observed_scores": [], "imputed_scores": None, "legacy_impute_error": None}
     for indicator in ("DPTCOV", "PHYSPC"):
-        empty = compute_indicator(registry.get(indicator), ())
+        empty = compute_indicator(registry.baseline(indicator), ())
         assert empty.scores == () and empty.unscored == ()
 
 

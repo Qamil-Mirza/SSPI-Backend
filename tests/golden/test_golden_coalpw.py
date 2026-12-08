@@ -22,7 +22,7 @@ from tests.golden.parity import INDICATOR_CASES, INTENTIONAL_DIVERGENCES, PENDIN
 
 SSPI67 = tuple(CountryCatalog.load().group("SSPI67").members)
 GOLDEN = load_cases(INDICATOR_CASES["COALPW"])
-DEFINITION = registry.get("COALPW")
+DEFINITION = registry.baseline("COALPW")
 FIXTURE_COUNTRIES = {"AUT", "BOL", "JPN", "LTU", "MYS", "PAK", "SGP", "USA"}
 
 
@@ -37,7 +37,7 @@ def result():
 
 def test_golden_file_records_the_legacy_facts():
     DEFINITION.check_against(MetadataCatalog.load())
-    assert GOLDEN["indicator_code"] == "COALPW" and tuple(GOLDEN["dataset_codes"]) == ALTNRG_DATASETS == DEFINITION.dataset_codes == registry.get("ALTNRG").dataset_codes
+    assert GOLDEN["indicator_code"] == "COALPW" and tuple(GOLDEN["dataset_codes"]) == ALTNRG_DATASETS == DEFINITION.dataset_codes == registry.baseline("ALTNRG").dataset_codes
     assert GOLDEN["goalposts"] == [0.4, 0] == list(DEFINITION.goalposts) and GOLDEN["unit"] == "Index" == DEFINITION.unit
     assert GOLDEN["methodology_score_function"] == MetadataCatalog.load().indicator("COALPW").score_function
     strategy, imputation = DEFINITION.imputation, GOLDEN["imputation"]
@@ -82,7 +82,7 @@ def test_final_identity_set_and_incomplete_identities_are_those_of_altnrg(result
     identities = [(s.country_code, s.year) for s in result.scores]
     assert len(identities) == len(set(identities)) == 91 + 1518 and set(identities) == legacy
     assert incomplete(result.unscored) == GOLDEN["incomplete_after_imputation"] and len(result.unscored) == 91
-    altnrg = compute_indicator(registry.get("ALTNRG"), altnrg_observations(), SSPI67)
+    altnrg = compute_indicator(registry.baseline("ALTNRG"), altnrg_observations(), SSPI67)
     assert {(s.country_code, s.year) for s in altnrg.scores} == set(identities)  # same inputs, same impute shape: same identities, different scores
 
 

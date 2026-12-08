@@ -69,7 +69,7 @@ def normalized():
 
 @cache
 def run():
-    return compute_indicator(registry.get("UNEMPB"), normalized().observations)
+    return compute_indicator(registry.baseline("UNEMPB"), normalized().observations)
 
 
 def scores():
@@ -125,7 +125,7 @@ def test_coverage_zeros_aggregates_and_kosovo(dataset_case):
 
 
 def test_golden_file_records_the_legacy_facts(indicator_case):
-    definition = registry.get("UNEMPB")
+    definition = registry.baseline("UNEMPB")
     definition.check_against(CATALOG)
     assert indicator_case["formula"] == "goalpost(UNSDG_BENFTS_UNEMP, 0, 100)" and indicator_case["methodology_score_function"] == "Score = goalpost(UNSDG_BENFTS_UNEMP, 0, 100)"
     assert indicator_case["goalposts"] == [0, 100] == list(definition.goalposts)
@@ -208,10 +208,10 @@ def test_unempb_2_reference_class_is_the_flat_mean_of_every_row_for_iceland(indi
 def test_iceland_with_observed_rows_raises_before_scoring():
     iceland = Observation("UNSDG_BENFTS_UNEMP", "ISL", 2019, 60.0, "PERCENT", {})
     with pytest.raises(ImputationError, match=r"\['ISL'\] now have observed UNSDG_BENFTS_UNEMP rows"):
-        compute_indicator(registry.get("UNEMPB"), (*normalized().observations, iceland))
+        compute_indicator(registry.baseline("UNEMPB"), (*normalized().observations, iceland))
 
 
 def test_an_empty_dataset_raises_as_the_legacy_impute_route_did(indicator_case):
     assert indicator_case["empty_dataset"] == {"observed_scores": [], "legacy_impute_error": "ValueError: Reference data cannot be empty."}
     with pytest.raises(ImputationError, match="reference data for UNSDG_BENFTS_UNEMP/ISL is empty"):
-        compute_indicator(registry.get("UNEMPB"), ())
+        compute_indicator(registry.baseline("UNEMPB"), ())

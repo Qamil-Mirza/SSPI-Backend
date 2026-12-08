@@ -30,7 +30,7 @@ from tests.golden.parity import INDICATOR_CASES, assert_parity, load_cases, scor
 
 BIODIV = load_cases(INDICATOR_CASES["BIODIV"])
 THINNED_MYS_MARINE_YEARS = set(range(2000, 2003)) | {2010, 2011, 2015} | set(range(2022, 2026))
-PINNED_DEFINITION = dataclasses.replace(registry.get("BIODIV"), imputation=PINNED_IMPUTATION)  # the pinned commit's routes
+PINNED_DEFINITION = dataclasses.replace(registry.baseline("BIODIV"), imputation=PINNED_IMPUTATION)  # the pinned commit's routes
 
 
 @pytest.fixture(scope="module")

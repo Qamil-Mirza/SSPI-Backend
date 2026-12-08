@@ -1,9 +1,12 @@
 """The migration gate: nothing is ingestible or executable without committed
-legacy parity evidence from the pinned commit and a row in the register.
+legacy parity evidence from the pinned commit and a row in the register, and
+no approved change (an outlier rule, a new imputation rule) is registered
+without a resolved decision.
 
-See docs/indicator-migration.md.
+See docs/indicator-migration.md and CONTRIBUTING.md.
 """
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -11,7 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from sspi.indicators import registry
+from sspi.adjustments import Cap
+from sspi.indicators import ReplacedImputation, registry
+from sspi.indicators.strategy import SeriesFillThenScore
 from sspi.ingestion import SUPPORTED_DATASETS, UNAVAILABLE_SOURCES
 from tests.golden.parity import (
     APPROVED_SOURCE_CORRECTIONS,
@@ -616,3 +621,47 @@ def test_nothing_is_marked_resolved_without_cited_evidence():
     for identifier, text in entries().items():
         if "Status: resolved" in text:
             assert "Resolution evidence:" in text, f"{identifier}: resolved entries must carry a 'Resolution evidence:' section"
+
+
+def approved_change_problems(definitions, documented) -> list[str]:
+    """Every approved change on a registered definition (``observation_adjustments``, ``replaced_imputation``) must cite
+    a resolved entry with cited evidence that names the indicator's module. Empty when the gate passes."""
+    problems = []
+    for code, definition in definitions.items():
+        module = f"src/sspi/indicators/{code.lower()}.py"
+        for decision in definition.approved_changes:
+            text = documented.get(decision)
+            if text is None:
+                problems.append(f"{code}: approved change cites {decision}, which is not an entry in docs/methodology-conflicts.md")
+            elif not ("Status: resolved" in text and "Resolution evidence:" in text):
+                problems.append(f"{code}: {decision} must be resolved with cited evidence before the change is registered")
+            elif module not in text:
+                problems.append(f"{code}: {decision} must name {module} among the new-backend files")
+    return problems
+
+
+def test_approved_changes_cite_resolved_decisions():
+    assert approved_change_problems({code: registry.get(code) for code in registry.codes()}, entries()) == []
+
+
+def test_the_gate_refuses_an_approved_change_without_a_resolved_decision():
+    documented = entries()
+    pubacc = registry.get("PUBACC")
+
+    def problems(definition):
+        return approved_change_problems({"PUBACC": definition}, documented)
+
+    def capped(decision):
+        return dataclasses.replace(pubacc, observation_adjustments=(Cap("WB_PUBACC", decision, upper=90),))
+
+    assert problems(pubacc) == []
+    assert problems(capped("PUBACC-99")) == ["PUBACC: approved change cites PUBACC-99, which is not an entry in docs/methodology-conflicts.md"]
+    assert problems(capped("PUBACC-1")) == ["PUBACC: PUBACC-1 must be resolved with cited evidence before the change is registered"]
+    assert problems(capped("MSWGEN-1")) == ["PUBACC: MSWGEN-1 must name src/sspi/indicators/pubacc.py among the new-backend files"]
+    filled = dataclasses.replace(pubacc, imputation=SeriesFillThenScore(pubacc.observed_score, (2000, 2023)), replaced_imputation=ReplacedImputation("PUBACC-1", None))
+    assert problems(filled) == ["PUBACC: PUBACC-1 must be resolved with cited evidence before the change is registered"]
+
+
+def test_parity_runs_the_baseline_and_today_every_baseline_is_the_registered_definition():
+    """The golden tests call ``registry.baseline``; while no change is approved it is the registered definition itself."""
+    assert all(registry.baseline(code) is registry.get(code) for code in registry.codes() if not registry.get(code).approved_changes)

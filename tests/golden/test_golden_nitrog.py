@@ -36,7 +36,7 @@ def normalized(fixture_text):
 
 @pytest.fixture(scope="module")
 def result(normalized):
-    return compute_indicator(registry.get("NITROG"), normalized.observations, recipients=())
+    return compute_indicator(registry.baseline("NITROG"), normalized.observations, recipients=())
 
 
 # --- dataset parity ------------------------------------------------------------------------
@@ -74,7 +74,7 @@ def test_csv_entry_point_and_archive_entry_point_agree(fixture_text, normalized)
 
 def test_golden_file_records_the_legacy_facts():
     assert CASES["indicator_code"] == "NITROG" and CASES["impute_route_exists"] is False
-    assert tuple(registry.get("NITROG").goalposts) == (CASES["goalposts"]["lower"], CASES["goalposts"]["upper"]) == (0, 100)
+    assert tuple(registry.baseline("NITROG").goalposts) == (CASES["goalposts"]["lower"], CASES["goalposts"]["upper"]) == (0, 100)
 
 
 @pytest.mark.parametrize("case", CASES["goalpost_cases"], ids=[str(c["value"]) for c in CASES["goalpost_cases"]])

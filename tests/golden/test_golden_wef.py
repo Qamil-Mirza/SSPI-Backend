@@ -76,7 +76,7 @@ def normalized():
 @cache
 def run():
     results = normalized()
-    return compute_indicator(registry.get("AQELEC"), results["WB_AVELEC"].observations + results["WEF_QUELEC"].observations)
+    return compute_indicator(registry.baseline("AQELEC"), results["WB_AVELEC"].observations + results["WEF_QUELEC"].observations)
 
 
 # --- the synthetic workbook ---------------------------------------------------------------------
@@ -157,7 +157,7 @@ def test_access_observations_match_the_legacy_cleaner_exactly():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("AQELEC")
+    definition = registry.baseline("AQELEC")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "0.5 * goalpost(WB_AVELEC, 0, 100) + 0.5 * goalpost(WEF_QUELEC, 1, 7)"
     assert CASES["input_goalposts"] == {"WB_AVELEC": list(aqelec.ACCESS_GOALPOSTS), "WEF_QUELEC": list(aqelec.QUALITY_GOALPOSTS)}
@@ -201,7 +201,7 @@ def test_the_score_function_matches_the_legacy_lambda_on_edge_inputs(case):
 
 def test_an_empty_dataset_scores_nothing():
     assert CASES["empty_dataset"]["observed_scores"] == []
-    empty = compute_indicator(registry.get("AQELEC"), ())
+    empty = compute_indicator(registry.baseline("AQELEC"), ())
     assert empty.scores == () and empty.unscored == ()
 
 

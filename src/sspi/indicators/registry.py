@@ -20,15 +20,23 @@ An imputation procedure may also read the persisted scores of other
 indicators (legacy GINIPT regresses its scores on ISHRAT scores). Those are
 declared as ``score_dependencies``; the runner loads them and hands them to
 the strategy. Nothing runs a dependency automatically.
+
+Approved changes to the migrated methodology are declared on the definition
+too, each citing the decision in ``docs/methodology-conflicts.md``:
+``observation_adjustments`` (outlier rules, ``sspi.adjustments``) and
+``replaced_imputation`` (a new imputation rule, keeping the one it replaced).
+:func:`baseline` returns the definition without them; the parity tests run
+the baseline, so legacy parity stays tested underneath every change.
 """
 
 from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from sspi.adjustments import check_adjustment
 from sspi.errors import IndicatorDefinitionError, UnknownCodeError
 from sspi.indicators.strategy import ImputationStrategy
 
@@ -39,6 +47,26 @@ LEGACY_RECIPIENT_GROUP = "SSPI67"
 
 def _parameter_names(function: Callable[..., Any]) -> tuple[str, ...]:
     return tuple(inspect.signature(function).parameters)
+
+
+@dataclass(frozen=True, slots=True)
+class ReplacedImputation:
+    """The imputation an approved decision replaced.
+
+    ``decision`` is the resolved entry in ``docs/methodology-conflicts.md``
+    that approved the new rule; ``previous`` is the strategy the indicator
+    used before (``None`` if it imputed nothing). The parity tests run
+    ``previous``, so the migrated behaviour stays tested.
+    """
+
+    decision: str
+    previous: ImputationStrategy | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.decision, str) or not self.decision:
+            raise IndicatorDefinitionError(f"ReplacedImputation: decision must be a non-empty string, got {self.decision!r}")
+        if self.previous is not None and not isinstance(self.previous, ImputationStrategy):
+            raise IndicatorDefinitionError(f"ReplacedImputation({self.decision}): previous must be an ImputationStrategy or None, got {type(self.previous).__name__}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +100,12 @@ class IndicatorDefinition:
     queried the indicator collection for them). They must already exist
     when this indicator runs; running it never runs them. Only a definition
     with an imputation strategy may declare any.
+
+    ``observation_adjustments`` are approved rules (``sspi.adjustments``,
+    for example ``Cap``) applied in order to the rows the indicator reads,
+    before both passes. ``replaced_imputation`` records the strategy an
+    approved new ``imputation`` replaced. Both cite their decision;
+    :meth:`baseline` removes them.
     """
 
     code: str
@@ -82,6 +116,8 @@ class IndicatorDefinition:
     observation_filter: Callable[[Any], bool] | None = None
     score_dependencies: tuple[str, ...] = ()
     computed_series: tuple[Any, ...] = ()
+    observation_adjustments: tuple[Any, ...] = ()
+    replaced_imputation: ReplacedImputation | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.code, str) or not self.code:
@@ -113,6 +149,38 @@ class IndicatorDefinition:
             overlap = sorted(set(auxiliary) & set(self.dataset_codes))
             if overlap or len(set(auxiliary)) != len(auxiliary):
                 raise IndicatorDefinitionError(f"{self.code}: auxiliary datasets must be distinct and not already dependencies, got {list(auxiliary)}")
+        if not isinstance(self.observation_adjustments, tuple):
+            raise IndicatorDefinitionError(f"{self.code}: observation_adjustments must be a tuple, got {type(self.observation_adjustments).__name__}")
+        for rule in self.observation_adjustments:
+            check_adjustment(rule, self.dataset_codes + self.auxiliary_datasets, self.code)
+        if self.replaced_imputation is not None:
+            if not isinstance(self.replaced_imputation, ReplacedImputation):
+                raise IndicatorDefinitionError(f"{self.code}: replaced_imputation must be a ReplacedImputation, got {type(self.replaced_imputation).__name__}")
+            if self.replaced_imputation.previous is None and self.imputation is None:
+                raise IndicatorDefinitionError(f"{self.code}: replaced_imputation records a change, but neither the new nor the previous rule imputes anything")
+
+    def baseline(self) -> IndicatorDefinition:
+        """This definition without its approved changes: no observation
+        adjustments, and the imputation it had before ``replaced_imputation``.
+        It is what the parity tests compare with legacy and production."""
+        if not self.observation_adjustments and self.replaced_imputation is None:
+            return self
+        imputation = self.imputation if self.replaced_imputation is None else self.replaced_imputation.previous
+        return replace(
+            self,
+            imputation=imputation,
+            score_dependencies=self.score_dependencies if imputation is not None else (),
+            observation_adjustments=(),
+            replaced_imputation=None,
+        )
+
+    @property
+    def approved_changes(self) -> tuple[str, ...]:
+        """The decisions this definition applies on top of its baseline, in order."""
+        decisions = [rule.decision for rule in self.observation_adjustments]
+        if self.replaced_imputation is not None:
+            decisions.append(self.replaced_imputation.decision)
+        return tuple(dict.fromkeys(decisions))
 
     @property
     def imputes(self) -> bool:
@@ -226,6 +294,12 @@ def get(code: str) -> IndicatorDefinition:
         return _definitions()[code]
     except KeyError:
         raise UnknownCodeError(f"no executable definition registered for indicator {code!r}; registered: {list(codes())}") from None
+
+
+def baseline(code: str) -> IndicatorDefinition:
+    """The definition for ``code`` without its approved changes
+    (:meth:`IndicatorDefinition.baseline`): what the parity tests run."""
+    return get(code).baseline()
 
 
 def codes() -> tuple[str, ...]:

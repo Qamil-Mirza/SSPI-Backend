@@ -130,7 +130,7 @@ def test_the_invalid_variants_recorded_are_the_builder_ones():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("PRISON")
+    definition = registry.baseline("PRISON")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(UNODC_PRIPOP, 540, 40)" == CASES["methodology_score_function"].replace("Score = ", "")
     assert CASES["goalposts"] == [540, 40] == list(definition.goalposts)
@@ -178,7 +178,7 @@ def test_china_with_observed_rows_raises_as_the_legacy_route_failed():
     assert probe["legacy_impute_error"] == "InvalidDocumentFormatError: Duplicate dataset document found (document 0)" and probe["imputed_china_years"] == []
     china = Observation("UNODC_PRIPOP", "CHN", 2010, 125.0, "Rate per 100,000 population", {})
     with pytest.raises(ImputationError, match=r"\['CHN'\] now have observed UNODC_PRIPOP rows"):
-        compute_indicator(registry.get("PRISON"), (*normalized()["UNODC_PRIPOP"].observations, china))
+        compute_indicator(registry.baseline("PRISON"), (*normalized()["UNODC_PRIPOP"].observations, china))
 
 
 def test_series_fill_and_goalposts():
@@ -199,4 +199,4 @@ def test_the_score_function_matches_the_legacy_lambda_on_edge_inputs(case):
 def test_an_empty_dataset_raises_as_the_legacy_impute_route_did():
     assert CASES["empty_dataset"] == {"observed_scores": [], "imputed_scores": [], "legacy_impute_error": "ValueError: Reference data cannot be empty."}
     with pytest.raises(ImputationError, match="reference data for UNODC_PRIPOP/CHN is empty"):
-        compute_indicator(registry.get("PRISON"), ())
+        compute_indicator(registry.baseline("PRISON"), ())

@@ -106,6 +106,7 @@ def _series(observations: Iterable[Observation]) -> dict[tuple[str, str], list[O
 
 def _imputed(anchor: Observation, year: int, value: float, **fields) -> Observation:
     provenance = dict(anchor.provenance)
+    provenance.pop("original_value", None)  # an adjusted anchor's source value is not this year's (sspi.adjustments)
     provenance.update({"imputed": True, **fields})
     return Observation(anchor.dataset_code, anchor.country_code, year, value, anchor.unit, provenance)
 

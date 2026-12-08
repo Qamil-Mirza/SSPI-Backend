@@ -20,11 +20,11 @@ CASES = load_cases(INDICATOR_CASES["ISHRAT"])
 
 @pytest.fixture(scope="module")
 def result():
-    return compute_indicator(registry.get("ISHRAT"), wid_observations())
+    return compute_indicator(registry.baseline("ISHRAT"), wid_observations())
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("ISHRAT")
+    definition = registry.baseline("ISHRAT")
     assert CASES["indicator_code"] == "ISHRAT" and CASES["impute_route_exists"] is False and not definition.imputes
     assert CASES["goalposts"] == [0.2, 1.25] == list(definition.goalposts)
     assert CASES["unit"] == UNIT == definition.unit == "Ratio of Bottom 50% Income Share to to Top 10% Income Share"

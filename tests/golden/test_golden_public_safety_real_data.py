@@ -53,7 +53,7 @@ def test_unodc_observations_match_the_legacy_collector_and_cleaner_on_the_origin
 @pytest.mark.skipif(not UNODC.directory, reason=f"set {UNODC.environment_variable} to {UNODC.guidance}")
 def test_prison_scores_match_both_legacy_routes_on_the_original_workbook():
     golden = UNODC.golden("prison_cases.json")
-    result = compute_indicator(registry.get("PRISON"), unodc_observations().observations)
+    result = compute_indicator(registry.baseline("PRISON"), unodc_observations().observations)
     assert_parity("PRISON observed scores (original workbook)", score_level_records(result.observed_scores), golden["observed_scores"])
     assert_parity("PRISON imputed scores (original workbook)", score_level_records(result.imputed_scores), golden["imputed_scores"])
     assert (len(result.observed_scores), len(result.imputed_scores)) == (3346, 2142) and golden["legacy_output_conflicts"] == {"observed_and_imputed": [], "duplicate_imputed": []}
@@ -81,7 +81,7 @@ def test_the_original_transcription_legacy_refused_is_normalized_with_the_approv
     result = normalize_itu_dataset(CATALOG.dataset("ITU_CYBSEC"), LocalFile(ITU_KEY, LOCAL_FILES[ITU_KEY], "real", LOCAL_FILES[ITU_KEY].sha256, content))
     assert_parity("ITU_CYBSEC observations (original, approved correction)", [observation_record(o) for o in result.observations], golden["corrected_source"]["observations"], OBSERVATION_IDENTITY)
     assert len(result.observations) == 968 and result.missing_values == golden["empty_source_values"] == 17
-    run = compute_indicator(registry.get("CYBSEC"), result.observations)
+    run = compute_indicator(registry.baseline("CYBSEC"), result.observations)
     assert_parity("CYBSEC scores (original, approved correction)", score_records(run.observed_scores, imputation=False), scores["corrected_source_scores"]["scores"])
     assert scores["scores"] is None  # legacy itself stored no CYBSEC score
     sspi67 = set(CountryCatalog.load().group("SSPI67").members)
@@ -110,7 +110,7 @@ def test_the_original_fsi_workbooks_match_the_legacy_cleaner_with_only_the_appro
     assert not untouched - legacy  # every row needing no repair is the pinned cleaner's own row
     corrected = Counter(o.provenance["source_country_name"].strip() for o in result.observations if "country_code_correction" in o.provenance)
     assert sum(corrected.values()) == 118 and corrected["North Korea"] == 18
-    run = compute_indicator(registry.get("SECAPP"), result.observations)
+    run = compute_indicator(registry.baseline("SECAPP"), result.observations)
     assert_parity("SECAPP scores (original workbooks)", score_records(run.observed_scores, imputation=False), scores_case["scores"])
     sspi67 = set(CountryCatalog.load().group("SSPI67").members)
     covered = {(s.country_code, s.year) for s in run.scores}

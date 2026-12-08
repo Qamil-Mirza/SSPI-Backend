@@ -37,7 +37,7 @@ def observations(removed=frozenset()):
 
 @pytest.fixture(scope="module")
 def result():
-    return compute_indicator(registry.get("TXRDST"), observations())
+    return compute_indicator(registry.baseline("TXRDST"), observations())
 
 
 # --- post-tax WID datasets ----------------------------------------------------------------------
@@ -84,7 +84,7 @@ def test_all_four_shares_come_from_one_archive_fetch():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("TXRDST")
+    definition = registry.baseline("TXRDST")
     definition.check_against(CATALOG)
     assert CASES["indicator_code"] == "TXRDST" and CASES["impute_route_exists"] is False and not definition.imputes
     assert CASES["goalposts"] == [-10, 100] == list(definition.goalposts)
@@ -109,7 +109,7 @@ def test_nothing_is_imputed_and_nothing_is_incomplete(result):
 def test_a_group_missing_any_share_is_unscored_as_in_legacy():
     (variant,) = CASES["variants"]
     removed = frozenset(tuple(r) for r in variant["removed_observations"])
-    partial = compute_indicator(registry.get("TXRDST"), observations(removed))
+    partial = compute_indicator(registry.baseline("TXRDST"), observations(removed))
     assert variant["name"] == "with_rows_removed" and len(removed) == 5
     assert_parity("TXRDST scores, rows removed", score_records(partial.observed_scores, imputation=False), variant["scores"])
     assert sorted([u.country_code, u.year] for u in partial.unscored) == variant["incomplete_identities"] == [["AUT", 2000], ["AUT", 2001], ["MYS", 2005], ["USA", 2024]]

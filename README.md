@@ -4,6 +4,31 @@ Data and scoring for the Sustainable and Shared-Prosperity Policy Index (SSPI):
 sources are stored in PostgreSQL, scored the way the legacy SSPI scores them,
 and read back as pandas DataFrames.
 
+## Quick setup
+
+You need Python 3.12 or newer, `git`, and Docker Desktop (or a PostgreSQL
+server of your own). On macOS or Linux, from the repository folder:
+
+```bash
+scripts/setup.sh --demo        # a few minutes the first time; --demo also downloads and scores BIODIV
+source .venv/bin/activate      # in every new terminal
+```
+
+The script does five things and says what it is doing at each step:
+
+1. finds Python 3.12 or newer;
+2. creates the virtual environment `.venv` and installs the package into it;
+3. creates `.env` from `.env.example` (it holds `DATABASE_URL`);
+4. starts PostgreSQL 16 in Docker, unless `DATABASE_URL` already reaches a
+   database (`--no-docker` never starts Docker);
+5. creates the tables and runs a test query.
+
+It is safe to run again, and it never deletes anything. A new database is
+empty: `--demo` loads BIODIV, and the [researcher guide](docs/researcher-guide.md#refreshing-data-ingest)
+shows how to load the rest. If something fails, the message says what to do;
+[docs/setup.md](docs/setup.md) walks through the same steps by hand (and is
+the route on Windows).
+
 ## Use it
 
 ```python
@@ -32,6 +57,8 @@ sspi.query(items=["SSPI", "SUS", "ECO"], countries=["MYS"])   # overall, pillar 
 - [Sensitivity analysis notebook](notebooks/sensitivity_analysis.ipynb): how
   much the rankings depend on methodology choices; runs without a database
   (`pip install -e ".[notebooks]"`, then `jupyter lab notebooks/`)
+- [Contributing](CONTRIBUTING.md): how to change the methodology (outlier and
+  imputation rules, sources) and get the change approved
 - [Troubleshooting](docs/troubleshooting.md)
 - [Methodology questions](docs/methodology-conflicts.md): open questions for
   methodology review
@@ -41,9 +68,10 @@ sspi.query(items=["SSPI", "SUS", "ECO"], countries=["MYS"])   # overall, pillar 
 ## Develop
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env            # set DATABASE_URL
-alembic upgrade head            # create the tables
-python -m pytest -q             # database tests run when SSPI_TEST_DATABASE_URL is set
+python -m pytest -q             # database tests also run when SSPI_TEST_DATABASE_URL is set
 ```
+
+Every pull request runs the full suite on GitHub Actions, PostgreSQL tests
+included. [CONTRIBUTING](CONTRIBUTING.md) shows how to add an outlier rule,
+change an imputation rule or fix a data source, and how each change is
+approved.

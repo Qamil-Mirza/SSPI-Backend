@@ -6,7 +6,7 @@ metadata file. ``sspi.indicators.registry`` alone imports no persistence code.
 """
 
 from sspi.indicators import registry
-from sspi.indicators.registry import IndicatorDefinition
+from sspi.indicators.registry import IndicatorDefinition, ReplacedImputation
 from sspi.indicators.runner import IndicatorRun, compute_indicator, run_indicator
 
-__all__ = ["IndicatorDefinition", "IndicatorRun", "compute_indicator", "registry", "run_indicator"]
+__all__ = ["IndicatorDefinition", "IndicatorRun", "ReplacedImputation", "compute_indicator", "registry", "run_indicator"]

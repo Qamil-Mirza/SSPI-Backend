@@ -46,7 +46,7 @@ def observations(removed=frozenset()):
 
 @pytest.fixture(scope="module")
 def result():
-    return compute_indicator(registry.get("SANSRV"), observations())
+    return compute_indicator(registry.baseline("SANSRV"), observations())
 
 
 def by_identity(scores):
@@ -76,7 +76,7 @@ def test_observations_match_the_legacy_cleaner_exactly():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("SANSRV")
+    definition = registry.baseline("SANSRV")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(WB_SANSRV, 50, 100)" and CASES["methodology_score_function"] == "Score = goalpost(WB_SANSRV, 50, 100)"
     assert CASES["goalposts"] == [50, 100] == list(definition.goalposts)
@@ -118,7 +118,7 @@ def test_only_extrapolation_carries_series_to_2000_and_2023(result):
 
 
 def test_an_interior_gap_is_not_interpolated_and_a_single_year_is_carried_both_ways():
-    partial = compute_indicator(registry.get("SANSRV"), observations(REMOVED))
+    partial = compute_indicator(registry.baseline("SANSRV"), observations(REMOVED))
     assert VARIANT["name"] == "with_rows_removed" and len(REMOVED) == 11
     assert_parity("SANSRV observed scores, rows removed", score_level_records(partial.observed_scores), VARIANT["observed_scores"])
     assert_parity("SANSRV imputed scores, rows removed", score_level_records(partial.imputed_scores), VARIANT["imputed_scores"])
@@ -138,5 +138,5 @@ def test_goalposts_clamp_below_half_and_at_everyone(result):
 
 def test_an_empty_dataset_scores_nothing_and_does_not_raise():
     assert CASES["empty_dataset"] == {"observed_scores": [], "legacy_impute_error": None}
-    empty = compute_indicator(registry.get("SANSRV"), ())
+    empty = compute_indicator(registry.baseline("SANSRV"), ())
     assert empty.scores == () and empty.unscored == ()

@@ -210,7 +210,7 @@ def test_invalid_inputs_are_errors_where_legacy_stored_nothing():
 
 def legacy_armexp(observations):
     """The preserved legacy impute route (ARMEXP is registered observed-only, ARMEXP-2)."""
-    return compute_indicator(dataclasses.replace(registry.get("ARMEXP"), imputation=armexp.LEGACY_IMPUTATION), observations)
+    return compute_indicator(dataclasses.replace(registry.baseline("ARMEXP"), imputation=armexp.LEGACY_IMPUTATION), observations)
 
 
 def legacy_rows(observations):
@@ -219,7 +219,7 @@ def legacy_rows(observations):
 
 
 def test_armexp_golden_file_records_the_legacy_facts():
-    definition = registry.get("ARMEXP")
+    definition = registry.baseline("ARMEXP")
     definition.check_against(CATALOG)
     assert ARMS_CASES["formula"] == "goalpost(SIPRI_ARMEXP, 500, 0)" == ARMS_CASES["methodology_score_function"].replace("Score = ", "")
     assert ARMS_CASES["goalposts"] == [500, 0] == list(definition.goalposts)
@@ -275,7 +275,7 @@ def test_an_exporting_reference_class_country_stops_the_registered_run_as_it_sto
     with pytest.raises(ImputationError, match=r"\['ARE'\] now have observed SIPRI_ARMEXP rows"):
         legacy_armexp(legacy_rows(observations))
     with pytest.raises(ImputationError, match=r"\['ARE'\] now have observed SIPRI_ARMEXP rows"):
-        compute_indicator(registry.get("ARMEXP"), observations)
+        compute_indicator(registry.baseline("ARMEXP"), observations)
 
 
 @pytest.mark.parametrize("case", ARMS_CASES["score_function_cases"], ids=lambda c: c["case"])
@@ -289,14 +289,14 @@ def test_armexp_empty_dataset():
     with pytest.raises(ImputationError, match="reference data for SIPRI_ARMEXP/ARE is empty"):
         legacy_armexp(())
     with pytest.raises(ImputationError, match="reference data for SIPRI_ARMEXP/ARE is empty"):
-        compute_indicator(registry.get("ARMEXP"), ())
+        compute_indicator(registry.baseline("ARMEXP"), ())
 
 
 # --- RDFUND -------------------------------------------------------------------------------------
 
 
 def test_rdfund_golden_file_records_the_legacy_facts():
-    definition = registry.get("RDFUND")
+    definition = registry.baseline("RDFUND")
     definition.check_against(CATALOG)
     assert RD_CASES["unit"] == RD_CASES["imputed_unit"] == "Index" == definition.unit
     assert definition.imputation == SeriesFillInputsThenScore(rdfund.score_rdfund, (2000, 2023), listed_recipients=(("UNSDG_NRSRCH", ("PER", "BGD", "ISR")), ("UNSDG_RDPGDP", ("BGD",))))
@@ -342,7 +342,7 @@ def test_rdfund_with_an_observed_reference_class_country_raises_as_the_legacy_ro
     bgd = Observation("UNSDG_NRSRCH", "BGD", row["Year"], row["Value"], row["Unit"], {})
     observations = [o for code in ("UNSDG_RDPGDP", "UNSDG_NRSRCH") for o in normalized()[code].observations]
     with pytest.raises(ImputationError, match=r"\['BGD'\] now have observed UNSDG_NRSRCH rows"):
-        compute_indicator(registry.get("RDFUND"), (*observations, bgd))
+        compute_indicator(registry.baseline("RDFUND"), (*observations, bgd))
 
 
 @pytest.mark.parametrize("case", RD_CASES["score_function_cases"], ids=lambda c: c["case"])
@@ -353,7 +353,7 @@ def test_rdfund_score_function_matches_the_legacy_closure(case):
 def test_rdfund_empty_dataset_raises_as_legacy():
     assert RD_CASES["empty_dataset"] == {"legacy_impute_error": "ValueError: Reference data cannot be empty."}
     with pytest.raises(ImputationError, match="is empty"):
-        compute_indicator(registry.get("RDFUND"), ())
+        compute_indicator(registry.baseline("RDFUND"), ())
 
 
 # --- MILEXP (A): the legacy cleaner on the API answer, characterized (MILEXP-1, MILEXP-2, MILEXP-3) -----
@@ -362,8 +362,8 @@ def test_rdfund_empty_dataset_raises_as_legacy():
 def test_milexp_and_its_workbook_dataset_are_registered():
     assert "MILEXP" in registry.codes() and INDICATOR_CASES["MILEXP"] == OBSERVATION_CASES["SIPRI_MILEXP"] == "milexp_workbook_synthetic_cases.json"
     assert resolve_datasets(["SIPRI_MILEXP"], CATALOG)[0].source.query_code == "SIPRI-Milex-data-1949-2025_v1.2" and "SIPRI_MILEXP" in SUPPORTED_DATASETS
-    registry.get("MILEXP").check_against(CATALOG)
-    assert registry.get("MILEXP").goalposts == (5, 0) and registry.get("MILEXP").unit == "%"
+    registry.baseline("MILEXP").check_against(CATALOG)
+    assert registry.baseline("MILEXP").goalposts == (5, 0) and registry.baseline("MILEXP").unit == "%"
 
 
 def test_the_legacy_cleaner_labels_every_value_ten_or_eleven_years_late():
@@ -474,7 +474,7 @@ def test_c_legacy_scoring_on_the_workbook_observations_is_reproduced_exactly():
     result = run("MILEXP")
     assert_parity("MILEXP observed scores (workbook rows)", score_level_records(result.observed_scores), MILEX_WORKBOOK["observed_scores"])
     assert_parity("MILEXP imputed scores (workbook rows)", score_level_records(result.imputed_scores), MILEX_WORKBOOK["imputed_scores"])
-    assert MILEX_WORKBOOK["unit"] == MILEX_WORKBOOK["imputed_unit"] == "%" == registry.get("MILEXP").unit and legacy_inconsistency(MILEX_WORKBOOK) is None
+    assert MILEX_WORKBOOK["unit"] == MILEX_WORKBOOK["imputed_unit"] == "%" == registry.baseline("MILEXP").unit and legacy_inconsistency(MILEX_WORKBOOK) is None
     assert (len(result.observed_scores), len(result.imputed_scores)) == (586, 44)
     s = by_identity(result.scores)
     assert s[("CRI", 2010)].score == 1.0 and not is_imputed(s[("CRI", 2010)])  # a published zero scores 1, observed
@@ -502,7 +502,7 @@ def test_published_iceland_zeros_replace_the_fixed_zero():
     assert conflicts == [("ISL", y) for y in range(2000, 2024)] and variant["legacy_output_conflicts"]["duplicate_imputed"] == []
     observations = milex_workbook(builder().build("milex_workbook", "iceland_published_zero")).observations
     assert_parity("SIPRI_MILEXP Iceland observations (published zeros)", [observation_record(o) for o in observations if o.country_code == "ISL"], variant["iceland_observations"], OBSERVATION_IDENTITY)
-    result = compute_indicator(registry.get("MILEXP"), observations)
+    result = compute_indicator(registry.baseline("MILEXP"), observations)
     assert_parity("MILEXP observed scores (Iceland published)", score_level_records(result.observed_scores), variant["observed_scores"])
     decided = [s for s in variant["imputed_scores"] if (s["country_code"], s["year"]) not in set(conflicts)]  # the decided rule applied to the legacy output
     assert_parity("MILEXP imputed scores (Iceland published)", score_level_records(result.imputed_scores), decided)
@@ -512,7 +512,7 @@ def test_published_iceland_zeros_replace_the_fixed_zero():
     iceland = [s for s in result.scores if s.country_code == "ISL"]
     assert len(iceland) == 35 and not any(is_imputed(s) for s in iceland) and {s.score for s in iceland} == {1.0}
     assert {s.inputs[0].provenance["source_notes"] for s in iceland} == {"86"} and {s.inputs[0].provenance["source_value"] for s in iceland} == {"0"}
-    unsuppressed = dataclasses.replace(registry.get("MILEXP"), imputation=dataclasses.replace(registry.get("MILEXP").imputation, observed_suppresses_constants=()))
+    unsuppressed = dataclasses.replace(registry.baseline("MILEXP"), imputation=dataclasses.replace(registry.baseline("MILEXP").imputation, observed_suppresses_constants=()))
     with pytest.raises(ImputationError, match=r"\['ISL'\] a fixed SIPRI_MILEXP value .* no precedence has been decided"):
         compute_indicator(unsuppressed, observations)  # without the approved exception, the backend still refuses
 
@@ -524,7 +524,7 @@ def test_iceland_with_some_years_published_still_refuses_as_legacy_did():
     assert probe["legacy_impute_error"] == "InvalidDocumentFormatError: Duplicate dataset document found (document 0)" and probe["imputed_scores"] == 0
     assert [o["year"] for o in probe["iceland_observations"]] == [2010]
     with pytest.raises(ImputationError, match=r"the fixed SIPRI_MILEXP value for ISL meets the series fill of its own observations"):
-        compute_indicator(registry.get("MILEXP"), milex_workbook(builder().build("milex_workbook", "iceland_partial")).observations)
+        compute_indicator(registry.baseline("MILEXP"), milex_workbook(builder().build("milex_workbook", "iceland_partial")).observations)
 
 
 @pytest.mark.parametrize(
@@ -556,7 +556,7 @@ def test_an_unverified_share_of_100_percent_or_more_is_refused_and_a_verified_on
     with pytest.raises(SourceResponseError, match="has not been verified"):
         milex_workbook(large, verified={("Eritrea", 1991): 1.4999})  # verified means this exact value
     kept = {(o.country_code, o.year): o for o in milex_workbook(large, verified=SYNTHETIC_VERIFIED).observations}[("ERI", 1991)]
-    assert (kept.value, kept.provenance["verified_large_share"], registry.get("MILEXP").observed_score(kept.value)) == (150.0, "MILEXP-2: a share of 100% of GDP or more, verified", 0.0)  # kept, not clamped
+    assert (kept.value, kept.provenance["verified_large_share"], registry.baseline("MILEXP").observed_score(kept.value)) == (150.0, "MILEXP-2: a share of 100% of GDP or more, verified", 0.0)  # kept, not clamped
 
 
 def test_the_workbook_is_downloaded_or_read_from_a_configured_local_copy_and_must_match_the_pin(tmp_path):
@@ -606,7 +606,7 @@ def test_foraid_compute_route_fails_before_reading_any_data():
 
 def test_foraid_is_not_registered_and_its_datasets_not_ingestible():
     with pytest.raises(UnknownCodeError, match="FORAID"):
-        registry.get("FORAID")
+        registry.baseline("FORAID")
     for code in ("OECD_TOTDON", "OECD_TONREC", "WB_GDPMKT"):
         with pytest.raises(NotIngestibleError, match=code):
             resolve_datasets([code], CATALOG)

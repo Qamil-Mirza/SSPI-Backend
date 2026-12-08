@@ -70,7 +70,7 @@ def normalized():
 
 @cache
 def run():
-    return compute_indicator(registry.get("TAXREV"), normalized().observations)
+    return compute_indicator(registry.baseline("TAXREV"), normalized().observations)
 
 
 def scores():
@@ -119,7 +119,7 @@ def test_skipped_areas_missing_values_and_coverage_match_legacy(dataset_case):
 
 
 def test_golden_file_records_the_legacy_facts(indicator_case):
-    definition = registry.get("TAXREV")
+    definition = registry.baseline("TAXREV")
     definition.check_against(CATALOG)
     assert indicator_case["formula"] == "goalpost(WB_TAXREV, 0, 50)" and indicator_case["methodology_score_function"] == "Score = goalpost(WB_TAXREV, 0, 50)"
     assert indicator_case["goalposts"] == [0, 50] == list(definition.goalposts)
@@ -202,10 +202,10 @@ def test_taxrev_1_reference_class_is_the_flat_mean_of_every_row_for_the_four_lis
 def test_a_listed_recipient_with_observed_rows_raises_before_scoring():
     nigeria = Observation("WB_TAXREV", "NGA", 2015, 5.0, "% of GDP", {})
     with pytest.raises(ImputationError, match=r"\['NGA'\] now have observed WB_TAXREV rows"):
-        compute_indicator(registry.get("TAXREV"), (*normalized().observations, nigeria))
+        compute_indicator(registry.baseline("TAXREV"), (*normalized().observations, nigeria))
 
 
 def test_an_empty_dataset_raises_as_the_legacy_impute_route_did(indicator_case):
     assert indicator_case["empty_dataset"] == {"observed_scores": [], "legacy_impute_error": "ValueError: Reference data cannot be empty."}
     with pytest.raises(ImputationError, match="reference data for WB_TAXREV/VNM is empty"):
-        compute_indicator(registry.get("TAXREV"), ())
+        compute_indicator(registry.baseline("TAXREV"), ())

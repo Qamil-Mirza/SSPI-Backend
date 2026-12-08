@@ -73,12 +73,12 @@ def test_the_fixture_is_the_one_the_golden_was_generated_from(any_code):
     case = golden(any_code)
     fixture = REPO_ROOT / case["source_fixture"]
     assert hashlib.sha256(fixture.read_bytes()).hexdigest() == case["source_fixture_sha256"]
-    assert case["indicator_code"] == any_code and tuple(case["dataset_codes"]) == registry.get(any_code).dataset_codes
+    assert case["indicator_code"] == any_code and tuple(case["dataset_codes"]) == registry.baseline(any_code).dataset_codes
 
 
 def test_observed_scores_match_production_exactly(code):
     case = golden(code)
-    result = run(registry.get(code), production_observations(code))
+    result = run(registry.baseline(code), production_observations(code))
     new = {(s.country_code, s.year): (s.score, s.unit) for s in result.observed_scores}
     expected = {(r["country_code"], r["year"]): (r["score"], r["unit"]) for r in case["observed_scores"]}
     assert new == expected
@@ -87,18 +87,18 @@ def test_observed_scores_match_production_exactly(code):
 def test_imputed_scores_match_production_exactly(code):
     """Every imputed score production stores, and no other: the indicators production stores none for impute none."""
     case = golden(code)
-    result = run(registry.get(code), production_observations(code))
+    result = run(registry.baseline(code), production_observations(code))
     new = {(s.country_code, s.year): (s.score, s.unit) for s in result.imputed_scores}
     expected = {(r["country_code"], r["year"]): (r["score"], r["unit"]) for r in case["imputed_scores"]}
     assert new == expected
-    assert (registry.get(code).imputation is None) == (expected == {})
+    assert (registry.baseline(code).imputation is None) == (expected == {})
 
 
 def test_the_aggregation_window_matches_production_exactly_with_its_classification(code):
     case = golden(code)
     if not case["window_scores"]:
         pytest.skip(f"production does not aggregate {code}")
-    result = run(registry.get(code), production_observations(code))
+    result = run(registry.baseline(code), production_observations(code))
     new = {(s.country_code, s.year): (s.score, is_imputed(s)) for s in result.scores}
     expected = {(r["country_code"], r["year"]): (r["score"], r["imputed"]) for r in case["window_scores"]}
     assert {key: new.get(key) for key in expected} == expected
@@ -115,7 +115,7 @@ def test_carbon_on_production_rows_stops_on_the_kuwait_conflict():
     """Production's clean rows give Kuwait observed CARBON scores; the rule production runs also imputes Kuwait.
     No precedence is decided (CARBON-1), so the run raises and writes nothing (CARBON-3)."""
     with pytest.raises(ImputationError, match=r"\['KWT'\] now have observed carbon data.*CARBON-1 and CARBON-3"):
-        run(registry.get("CARBON"), production_observations("CARBON"))
+        run(registry.baseline("CARBON"), production_observations("CARBON"))
 
 
 def test_carbon_rule_values_on_production_rows_are_productions_stored_imputations():
@@ -124,7 +124,7 @@ def test_carbon_rule_values_on_production_rows_are_productions_stored_imputation
     clean row, are exactly those 72."""
     case = golden("CARBON")
     observations = production_observations("CARBON")
-    definition = registry.get("CARBON")
+    definition = registry.baseline("CARBON")
     context = IndicatorImputationContext(
         definition=definition, observations=tuple(observations), auxiliary={}, observed_scores=(), observed_unscored=(), recipients=()
     )
@@ -140,8 +140,8 @@ def test_carbon_rule_values_on_production_rows_are_productions_stored_imputation
 
 def test_mswgen_production_is_the_pinned_score_reversed():
     observations = production_observations("MSWGEN")
-    production = {(s.country_code, s.year): s.score for s in run(registry.get("MSWGEN"), observations).scores}
-    assert registry.get("MSWGEN").goalposts == (0, 100) and PINNED_GOALPOSTS == (100, 0)
+    production = {(s.country_code, s.year): s.score for s in run(registry.baseline("MSWGEN"), observations).scores}
+    assert registry.baseline("MSWGEN").goalposts == (0, 100) and PINNED_GOALPOSTS == (100, 0)
     for o in observations:
         assert production[(o.country_code, o.year)] == goalpost(o.value, 0, 100)
         assert production[(o.country_code, o.year)] == pytest.approx(1 - goalpost(o.value, *PINNED_GOALPOSTS), abs=1e-12)
@@ -153,8 +153,8 @@ def test_mswgen_production_is_the_pinned_score_reversed():
 
 def test_biodiv_differs_from_the_pinned_route_only_in_the_listed_countries_imputed_scores():
     observations = production_observations("BIODIV")
-    production = run(registry.get("BIODIV"), observations)
-    pinned = run(dataclasses.replace(registry.get("BIODIV"), imputation=PINNED_IMPUTATION), observations)
+    production = run(registry.baseline("BIODIV"), observations)
+    pinned = run(dataclasses.replace(registry.baseline("BIODIV"), imputation=PINNED_IMPUTATION), observations)
     assert production.observed_scores == pinned.observed_scores  # the compute route is the same
     listed = set(PRODUCTION_REFERENCE_COUNTRIES)
     p = {(s.country_code, s.year): s.score for s in production.imputed_scores}
@@ -169,7 +169,7 @@ def test_biodiv_differs_from_the_pinned_route_only_in_the_listed_countries_imput
 
 def test_the_listed_countries_get_one_constant_from_the_other_countries_means():
     observations = production_observations("BIODIV")
-    result = run(registry.get("BIODIV"), observations)
+    result = run(registry.baseline("BIODIV"), observations)
     listed = set(PRODUCTION_REFERENCE_COUNTRIES)
     means = {}
     for code in ("UNSDG_MARINE", "UNSDG_TERRST", "UNSDG_FRSHWT"):
@@ -197,7 +197,7 @@ def test_a_listed_countrys_observed_score_outside_the_imputation_years_is_kept()
     """BIODIV-6: only 2000-2023 is imputed, so an observed score of a listed country in 2024 collides with nothing."""
     complete_2024 = [Observation(code, "AUT", 2024, value, "PERCENT") for code, value in (("UNSDG_MARINE", 10.0), ("UNSDG_TERRST", 20.0), ("UNSDG_FRSHWT", 30.0))]
     observations = [o for o in production_observations("BIODIV") if (o.country_code, o.year) != ("AUT", 2024)] + complete_2024
-    result = run(registry.get("BIODIV"), observations)
+    result = run(registry.baseline("BIODIV"), observations)
     aut = {s.year: s for s in result.scores if s.country_code == "AUT"}
     assert not is_imputed(aut[2024]) and aut[2024].score == pytest.approx(0.2)
     assert all(is_imputed(aut[y]) and aut[y].score == 0.4073736631496143 for y in range(2000, 2024))

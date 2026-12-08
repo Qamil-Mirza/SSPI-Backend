@@ -22,7 +22,7 @@ from tests.golden.parity import INDICATOR_CASES, INTENTIONAL_DIVERGENCES, PENDIN
 
 SSPI67 = tuple(CountryCatalog.load().group("SSPI67").members)
 GOLDEN = load_cases(INDICATOR_CASES["GTRANS"])
-DEFINITION = registry.get("GTRANS")
+DEFINITION = registry.baseline("GTRANS")
 
 
 def incomplete(groups):

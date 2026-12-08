@@ -156,8 +156,10 @@ the same in every year.
 ### Score inputs
 
 `include_inputs=True` adds an `inputs` column with a tuple of small dicts,
-one per input observation, showing the value used and whether it was
-imputed. `include_provenance=True` adds a `provenance` column with the
+one per input observation, showing the value used, whether it was
+imputed, and `adjusted_by`: the approved outlier rules that changed it
+before scoring (`()` when none did; the stored observation keeps the
+source value). `include_provenance=True` adds a `provenance` column with the
 score's own derivation record, which is `{}` for every score computed
 directly from its inputs. DEFRST is the one indicator whose imputation
 works on scores rather than inputs: its imputed rows have no imputed inputs
@@ -173,11 +175,11 @@ df["inputs"][0]
 
 ```
 ({'dataset_code': 'UNSDG_MARINE', 'value': 38.500346522181516, 'unit': 'PERCENT',
-  'imputed': True, 'imputation_method': 'ImputeReferenceClassAverage'},
+  'imputed': True, 'imputation_method': 'ImputeReferenceClassAverage', 'adjusted_by': ()},
  {'dataset_code': 'UNSDG_TERRST', 'value': 39.68300801558355, 'unit': 'PERCENT',
-  'imputed': True, 'imputation_method': 'ImputeReferenceClassAverage'},
+  'imputed': True, 'imputation_method': 'ImputeReferenceClassAverage', 'adjusted_by': ()},
  {'dataset_code': 'UNSDG_FRSHWT', 'value': 46.115606903478685, 'unit': 'PERCENT',
-  'imputed': True, 'imputation_method': 'ImputeReferenceClassAverage'})
+  'imputed': True, 'imputation_method': 'ImputeReferenceClassAverage', 'adjusted_by': ()})
 ```
 
 This is the only place imputed observations are visible.

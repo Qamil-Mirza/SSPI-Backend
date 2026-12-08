@@ -30,7 +30,7 @@ def observations():
 
 @pytest.fixture(scope="module")
 def result(observations):
-    return compute_indicator(registry.get("REDLST"), observations, recipients=())
+    return compute_indicator(registry.baseline("REDLST"), observations, recipients=())
 
 
 def test_golden_file_records_the_legacy_facts():
@@ -39,7 +39,7 @@ def test_golden_file_records_the_legacy_facts():
 
 
 def test_goalposts_are_the_ones_the_legacy_route_read():
-    definition = registry.get("REDLST")
+    definition = registry.baseline("REDLST")
     assert tuple(definition.goalposts) == (CASES["goalposts"]["lower"], CASES["goalposts"]["upper"]) == (0, 1)
 
 

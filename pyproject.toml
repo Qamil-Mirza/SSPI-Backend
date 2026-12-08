@@ -7,7 +7,7 @@ name = "sspi"
 version = "0.1.0"
 description = "Backend and research data platform for the Sustainable, Shared-Prosperity Policy Index"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"  # 3.11 adds floats without compensation and breaks exact parity with production (Python 3.13)
 
 dependencies = [
     "pandas",

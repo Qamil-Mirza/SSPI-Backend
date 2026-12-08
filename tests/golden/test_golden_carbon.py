@@ -57,10 +57,10 @@ def observations_for(variant_name):
 
 def test_golden_file_records_the_legacy_facts():
     assert CASES["indicator_code"] == "CARBON" and CASES["impute_route_exists"] is True
-    assert CASES["goalposts"] == [-5.0, 50.0] == list(registry.get("CARBON").goalposts)
+    assert CASES["goalposts"] == [-5.0, 50.0] == list(registry.baseline("CARBON").goalposts)
     assert CASES["level_year_filter"] == ">= 2000"
     assert tuple(CASES["reference_class_recipients"]) == REFERENCE_CLASS_RECIPIENTS
-    assert registry.get("CARBON").auxiliary_datasets == () and registry.get("CARBON").recipient_group is None
+    assert registry.baseline("CARBON").auxiliary_datasets == () and registry.baseline("CARBON").recipient_group is None
 
 
 def test_current_source_case_is_pending_and_the_registered_route_stops():
@@ -74,7 +74,7 @@ def test_current_source_case_is_pending_and_the_registered_route_stops():
     assert legacy_inconsistency(variant) and PENDING_METHODOLOGY_DECISIONS[("CARBON", "fixture_as_committed")] == "CARBON-1"
     assert ("CARBON", "fixture_as_committed") not in INTENTIONAL_DIVERGENCES and ("CARBON", "fixture_as_committed") not in RESOLVED_METHODOLOGY_DECISIONS
     with pytest.raises(ImputationError, match=r"\['KWT'\] now have observed carbon data.*nothing was written.*CARBON-1"):
-        compute_indicator(registry.get("CARBON"), observations_for("fixture_as_committed"))
+        compute_indicator(registry.baseline("CARBON"), observations_for("fixture_as_committed"))
 
 
 def test_the_preserved_direction_b_route_holds_the_legacy_output_without_kwt_imputations():
@@ -83,7 +83,7 @@ def test_the_preserved_direction_b_route_holds_the_legacy_output_without_kwt_imp
     scores from its own data, BEL and LUX keep the legacy imputed inputs (reference means unchanged, KWT's rows
     included, as in legacy)."""
     variant = VARIANTS["fixture_as_committed"]
-    run = compute_indicator(dataclasses.replace(registry.get("CARBON"), imputation=OBSERVED_FIRST_IMPUTATION), observations_for("fixture_as_committed"))
+    run = compute_indicator(dataclasses.replace(registry.baseline("CARBON"), imputation=OBSERVED_FIRST_IMPUTATION), observations_for("fixture_as_committed"))
     expected_imputed = [r for r in variant["imputed_scores"] if r["country_code"] != "KWT"]
     assert len(variant["imputed_scores"]) - len(expected_imputed) == 24
     assert_parity("CARBON observed scores (current source)", score_level_records(run.observed_scores), variant["scores"])
@@ -100,7 +100,7 @@ def test_the_preserved_direction_b_route_holds_the_legacy_output_without_kwt_imp
 
 @pytest.fixture(scope="module")
 def result():
-    return compute_indicator(registry.get("CARBON"), observations_for(PARITY_VARIANT))
+    return compute_indicator(registry.baseline("CARBON"), observations_for(PARITY_VARIANT))
 
 
 def test_parity_variant_is_consistent_legacy_output():

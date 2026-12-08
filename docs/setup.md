@@ -4,7 +4,11 @@ This page takes you from nothing to a working `sspi.query(...)` in a notebook.
 Every step is required once; after that you only need to activate the
 virtual environment.
 
-You need Python 3.11 or newer, `git`, and either Docker or an existing
+On macOS or Linux, `scripts/setup.sh` runs steps 1 to 5 for you (see the
+README's Quick setup). This page does the same by hand and explains each
+step; use it on Windows, or when the script stops and you want to see where.
+
+You need Python 3.12 or newer (3.11 rounds sums differently and breaks exact parity), `git`, and either Docker or an existing
 PostgreSQL server you can create a database on.
 
 ## 1. Clone and create a virtual environment
@@ -12,7 +16,7 @@ PostgreSQL server you can create a database on.
 ```bash
 git clone <repository-url> sspi-backend
 cd sspi-backend
-python3 --version            # must print 3.11 or newer
+python3 --version            # must print 3.12 or newer
 python3 -m venv .venv
 source .venv/bin/activate    # Windows PowerShell: .venv\Scripts\Activate.ps1
 ```
@@ -57,6 +61,10 @@ docker compose ps            # the sspi-postgres container should be "running"
 
 Data persists in a Docker volume across restarts. `docker compose down`
 stops the server and keeps the data; `docker compose down -v` deletes it.
+
+If another PostgreSQL already uses port 5432, start this one on another
+port, `SSPI_DB_PORT=5433 docker compose up -d`, and use that port in
+`DATABASE_URL` (step 4).
 
 **Option B: an existing PostgreSQL server.** Create an empty database and a
 role that owns it, for example:

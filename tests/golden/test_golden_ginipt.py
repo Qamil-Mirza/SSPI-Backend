@@ -35,12 +35,12 @@ RECIPIENTS = ["KWT", "NZL", "SAU", "SGP"]
 
 @pytest.fixture(scope="module")
 def ishrat():
-    return compute_indicator(registry.get("ISHRAT"), wid_observations())
+    return compute_indicator(registry.baseline("ISHRAT"), wid_observations())
 
 
 @pytest.fixture(scope="module")
 def result(ishrat):
-    return compute_indicator(registry.get("GINIPT"), wb_observations(), dependency_scores={"ISHRAT": ishrat.scores})
+    return compute_indicator(registry.baseline("GINIPT"), wb_observations(), dependency_scores={"ISHRAT": ishrat.scores})
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +54,7 @@ def predicted(result):
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("GINIPT")
+    definition = registry.baseline("GINIPT")
     assert CASES["indicator_code"] == "GINIPT" and CASES["impute_route_exists"] is True and definition.imputes
     assert CASES["goalposts"] == [70, 20] == list(definition.goalposts)  # lower > upper: inverted scale
     assert CASES["formula"] == "goalpost(WB_GINIPT, 70, 20)" and CASES["unit"] == UNIT == definition.unit == "Coefficient"
@@ -185,4 +185,4 @@ def test_classification_and_stage_provenance(result, series_fill, predicted):
 
 def test_the_complete_run_refuses_without_ishrat_scores():
     with pytest.raises(ScoreDependencyError, match=r"GINIPT requires existing ISHRAT scores.*Run ISHRAT first"):
-        compute_indicator(registry.get("GINIPT"), wb_observations())
+        compute_indicator(registry.baseline("GINIPT"), wb_observations())

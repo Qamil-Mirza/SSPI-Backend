@@ -80,7 +80,7 @@ def test_armexp_observations_and_observed_scores_match_legacy_on_the_original_an
     assert (len(result.observations), len(untouched), len({o.country_code for o in result.observations})) == (1577, 1569, 110)
     assert len({(o.country_code, o.year) for o in result.observations}) == 1577  # no identity held twice
     assert not {"Brunei", "Bosnia-Herzegovina"} & {n for _, n in result.skipped_areas} and {"House of Representatives (Libya)*", "African Union**"} <= {n for _, n in result.skipped_areas}
-    observed = score_indicator(result.observations, "ARMEXP", registry.get("ARMEXP").observed_score, "Expenditure")
+    observed = score_indicator(result.observations, "ARMEXP", registry.baseline("ARMEXP").observed_score, "Expenditure")
     assert_parity("ARMEXP observed scores (original answer)", score_level_records(observed.scored), corrected["observed_scores"])
     assert_parity("ARMEXP observed scores, untouched rows (original answer)", score_level_records([s for s in observed.scored if s.country_code not in ("BRN", "BIH")]), golden["observed_scores"])
 
@@ -95,9 +95,9 @@ def test_armexp_stops_where_the_legacy_impute_route_failed_and_its_compute_route
     assert golden["legacy_impute_error"] == "InvalidDocumentFormatError: Duplicate dataset document found (document 0)" and golden["imputed_scores"] == []
     assert sorted({o.year for o in arms().observations if o.country_code == "ARE"})[:3] == [1990, 1995, 1996]
     with pytest.raises(ImputationError, match=r"\['ARE'\] now have observed SIPRI_ARMEXP rows"):
-        compute_indicator(registry.get("ARMEXP"), arms().observations)
-    assert registry.get("ARMEXP").imputation is armexp.LEGACY_IMPUTATION
-    result = compute_indicator(dataclasses.replace(registry.get("ARMEXP"), imputation=None), arms().observations)
+        compute_indicator(registry.baseline("ARMEXP"), arms().observations)
+    assert registry.baseline("ARMEXP").imputation is armexp.LEGACY_IMPUTATION
+    result = compute_indicator(dataclasses.replace(registry.baseline("ARMEXP"), imputation=None), arms().observations)
     assert_parity("ARMEXP observed scores, compute route (original answer)", score_level_records(result.observed_scores), corrected["observed_scores"])
     assert result.imputed_scores == () and result.unscored == () and len(result.observed_scores) == 1577
     assert {(s.country_code, s.year): s.score for s in result.scores if s.country_code in ("BRN", "BIH")} == {
@@ -105,7 +105,7 @@ def test_armexp_stops_where_the_legacy_impute_route_failed_and_its_compute_route
     held = {(s.country_code, s.year) for s in result.scores if s.country_code in SSPI67 and 2000 <= s.year <= 2023}
     assert len(held) == 847 and len({c for c, _ in held}) == 59 and sorted(SSPI67 - {c for c, _ in held}) == ["BGD", "DZA", "ETH", "IRQ", "ISL", "KEN", "KWT"]
     with pytest.raises(ImputationError, match=r"\['ARE'\] now have observed SIPRI_ARMEXP rows"):
-        compute_indicator(registry.get("ARMEXP"), [o for o in arms().observations if "country_code_correction" not in o.provenance])
+        compute_indicator(registry.baseline("ARMEXP"), [o for o in arms().observations if "country_code_correction" not in o.provenance])
 
 
 @pytest.mark.sipri_real_data
@@ -136,10 +136,10 @@ def test_milexp_legacy_cleaner_misdates_every_country_on_the_original_answer():
 @pytest.mark.skipif(not UNSDG.directory, reason=f"set {UNSDG.environment_variable} to {UNSDG.guidance}")
 def test_rdfund_matches_both_legacy_routes_on_the_full_un_sdg_responses():
     golden = UNSDG.golden("rdfund_cases.json")
-    result = compute_indicator(registry.get("RDFUND"), rd_observations())
+    result = compute_indicator(registry.baseline("RDFUND"), rd_observations())
     assert_parity("RDFUND observed scores (full responses)", score_level_records(result.observed_scores), golden["observed_scores"])
     assert_parity("RDFUND imputed scores (full responses)", score_level_records(result.imputed_scores), golden["imputed_scores"])
-    observed_pass = score_indicator(rd_observations(), "RDFUND", registry.get("RDFUND").observed_score, "Index")
+    observed_pass = score_indicator(rd_observations(), "RDFUND", registry.baseline("RDFUND").observed_score, "Index")
     assert sorted([u.country_code, u.year] for u in observed_pass.unscored) == golden["incomplete_identities"]
     assert (len(result.observed_scores), len(golden["incomplete_identities"]), len(result.imputed_scores)) == (1719, 567, 1763)
     assert golden["legacy_output_conflicts"] == {"observed_and_imputed": [], "duplicate_imputed": []} and golden["legacy_impute_error"] is None
@@ -148,7 +148,7 @@ def test_rdfund_matches_both_legacy_routes_on_the_full_un_sdg_responses():
 @pytest.mark.unsdg_real_data
 @pytest.mark.skipif(not UNSDG.directory, reason=f"set {UNSDG.environment_variable} to {UNSDG.guidance}")
 def test_rdfund_sspi67_coverage():
-    result = compute_indicator(registry.get("RDFUND"), rd_observations())
+    result = compute_indicator(registry.baseline("RDFUND"), rd_observations())
     held = {(s.country_code, s.year): s for s in result.scores if s.country_code in SSPI67 and 2000 <= s.year <= 2023}
     observed = sum(1 for s in held.values() if not is_imputed(s))
     assert (len(held), observed) == (1584, 1109)
@@ -205,7 +205,7 @@ def test_milexp_c_legacy_scoring_on_the_workbook_and_the_approved_iceland_correc
     conflicts = {tuple(i) for i in golden["legacy_output_conflicts"]["observed_and_imputed"]}
     assert conflicts == {("ISL", y) for y in range(2000, 2024)} and golden["legacy_output_conflicts"]["duplicate_imputed"] == []
     assert golden["iceland"] == {"observed_years": list(range(1990, 2025)), "imputed_years": list(range(2000, 2024))}
-    run = compute_indicator(registry.get("MILEXP"), result.observations)
+    run = compute_indicator(registry.baseline("MILEXP"), result.observations)
     assert_parity("MILEXP observed scores (revised workbook)", score_level_records(run.observed_scores), golden["observed_scores"])
     assert_parity("MILEXP imputed scores, the decided rule applied to legacy (revised workbook)", score_level_records(run.imputed_scores), [s for s in golden["imputed_scores"] if (s["country_code"], s["year"]) not in conflicts])
     assert (len(run.observed_scores), len(run.imputed_scores)) == (5219, 400)

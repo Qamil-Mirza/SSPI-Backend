@@ -63,7 +63,7 @@ def test_golden_file_records_the_legacy_facts():
     assert CASES["indicator_code"] == "WATMAN" and CASES["impute_route_exists"] is True
     assert CASES["goalposts"] == {"UNSDG_CWUEFF": [-20, 50], "UNSDG_WTSTRS": [100, 0]}
     assert tuple(CASES["synthetic_cwueff_recipients"]) == SYNTHETIC_CWUEFF_RECIPIENTS and tuple(CASES["reference_class_recipients"]) == REFERENCE_CLASS_RECIPIENTS
-    assert registry.get("WATMAN").auxiliary_datasets == ("UNSDG_WUSEFF",) and registry.get("WATMAN").recipient_group is None
+    assert registry.baseline("WATMAN").auxiliary_datasets == ("UNSDG_WUSEFF",) and registry.baseline("WATMAN").recipient_group is None
 
 
 def test_current_source_case_is_a_registered_intentional_divergence():
@@ -75,7 +75,7 @@ def test_current_source_case_is_a_registered_intentional_divergence():
     assert INTENTIONAL_DIVERGENCES[("WATMAN", "fixture_as_committed")] == "WATMAN-3"
 
     observations, auxiliary = inputs_for("fixture_as_committed")
-    result = compute_indicator(registry.get("WATMAN"), observations, auxiliary=auxiliary)
+    result = compute_indicator(registry.baseline("WATMAN"), observations, auxiliary=auxiliary)
 
     assert len(result.observed_scores) == 108 and len(result.imputed_scores) == 60 and result.unscored == ()
     assert_parity("WATMAN observed scores (current source)", score_records(result.observed_scores, imputation=True), variant["scores"])  # the compute route still agrees
@@ -92,7 +92,7 @@ def test_current_source_case_is_a_registered_intentional_divergence():
 @pytest.fixture(scope="module")
 def result():
     observations, auxiliary = inputs_for("sgp_without_2005")
-    return compute_indicator(registry.get("WATMAN"), observations, auxiliary=auxiliary)
+    return compute_indicator(registry.baseline("WATMAN"), observations, auxiliary=auxiliary)
 
 
 @pytest.mark.parametrize("name", list(VARIANTS))

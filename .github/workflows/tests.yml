@@ -1,0 +1,48 @@
+# Runs the whole test suite on every pull request and every push to main:
+# unit tests, golden parity with legacy and production, and the PostgreSQL
+# integration tests against a throwaway database. A pull request that changes
+# a score without an approved decision fails here (see CONTRIBUTING.md).
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12 is the floor: 3.11 adds floats without compensation and breaks exact parity.
+        python-version: ["3.12", "3.13", "3.14"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sspi
+          POSTGRES_PASSWORD: sspi
+          POSTGRES_DB: sspi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sspi"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      SSPI_TEST_DATABASE_URL: postgresql+psycopg://sspi:sspi@localhost:5432/sspi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[dev]" matplotlib  # matplotlib runs the sensitivity notebook's test
+      - name: Test
+        run: python -m pytest -q

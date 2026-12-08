@@ -174,7 +174,7 @@ def test_the_archive_must_hold_exactly_the_one_configured_csv():
 
 @pytest.mark.parametrize("indicator", sorted(INDICATORS))
 def test_golden_file_records_the_legacy_facts(indicator):
-    definition, cases, module = registry.get(indicator), indicator_cases(indicator), MODULES[indicator]
+    definition, cases, module = registry.baseline(indicator), indicator_cases(indicator), MODULES[indicator]
     definition.check_against(CATALOG)
     assert cases["formula"] == f"goalpost({INDICATORS[indicator]}, 0, 1)" == cases["methodology_score_function"].replace("Score = ", "")
     assert cases["goalposts"] == [0, 1] == list(definition.goalposts)
@@ -247,7 +247,7 @@ def test_legacy_storage_of_the_imputations_is_recorded_not_reproduced(indicator)
     observed, imputed = len(run(indicator).observed_scores), len(run(indicator).imputed_scores)
     assert storage["compute_then_impute"]["sspi_indicator_data"] == observed + imputed and storage["compute_then_impute"]["sspi_imputed_data"] == 0
     assert storage["then_impute_again"]["sspi_indicator_data"] == observed + 2 * imputed
-    rerun = compute_indicator(registry.get(indicator), normalized()[INDICATORS[indicator]].observations)
+    rerun = compute_indicator(registry.baseline(indicator), normalized()[INDICATORS[indicator]].observations)
     assert rerun == run(indicator)
 
 
@@ -261,5 +261,5 @@ def test_the_score_function_matches_the_legacy_lambda_on_edge_inputs(indicator):
 @pytest.mark.parametrize("indicator", sorted(INDICATORS))
 def test_an_empty_dataset_scores_nothing_as_legacy_did(indicator):
     assert indicator_cases(indicator)["empty_dataset"] == {"observed_scores": [], "imputed_scores": []}
-    result = compute_indicator(registry.get(indicator), ())
+    result = compute_indicator(registry.baseline(indicator), ())
     assert result.scores == () and result.unscored == ()

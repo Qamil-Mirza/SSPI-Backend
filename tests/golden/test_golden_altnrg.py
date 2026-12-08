@@ -33,7 +33,7 @@ from tests.golden.parity import (
 
 SSPI67 = tuple(CountryCatalog.load().group("SSPI67").members)
 GOLDEN = load_cases(INDICATOR_CASES["ALTNRG"])
-DEFINITION = registry.get("ALTNRG")
+DEFINITION = registry.baseline("ALTNRG")
 # dataset -> (legacy product, the IEA's label for it, observations, null values, zero values) on the committed rows
 EXPECTED = {
     "IEA_TLCOAL": ("COAL", "Coal and coal products", 258, 4, 0),

@@ -75,7 +75,7 @@ def test_a_reported_zero_is_dropped_as_missing_as_the_legacy_cleaner_did():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("MURDER")
+    definition = registry.baseline("MURDER")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(WB_MURDER, 20, 0)" == CASES["methodology_score_function"].replace("Score = ", "")
     assert CASES["goalposts"] == [20, 0] == list(definition.goalposts)
@@ -144,5 +144,5 @@ def test_the_score_function_matches_the_legacy_lambda_on_edge_inputs(case):
 
 def test_an_empty_dataset_scores_nothing_and_does_not_raise():
     assert CASES["empty_dataset"] == {"observed_scores": [], "imputed_scores": [], "legacy_impute_error": None}
-    empty = compute_indicator(registry.get("MURDER"), ())
+    empty = compute_indicator(registry.baseline("MURDER"), ())
     assert empty.scores == () and empty.unscored == ()

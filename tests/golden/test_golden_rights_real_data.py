@@ -45,7 +45,7 @@ def observations(code, evaluation_year=2026):
 
 @cache
 def scores(indicator):
-    return compute_indicator(registry.get(indicator), observations(INDICATORS[indicator]).observations)
+    return compute_indicator(registry.baseline(indicator), observations(INDICATORS[indicator]).observations)
 
 
 @pytest.mark.parametrize("indicator", sorted(INDICATORS))

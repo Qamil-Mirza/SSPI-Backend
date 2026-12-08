@@ -50,7 +50,7 @@ def normalized():
 @cache
 def run():
     results = normalized()
-    return compute_indicator(registry.get("AQELEC"), results["WB_AVELEC"].observations + results["WEF_QUELEC"].observations)
+    return compute_indicator(registry.baseline("AQELEC"), results["WB_AVELEC"].observations + results["WEF_QUELEC"].observations)
 
 
 def golden(name):

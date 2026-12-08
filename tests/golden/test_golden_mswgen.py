@@ -41,7 +41,7 @@ def score_mswgen_pinned(EPI_MSWGEN):  # noqa: N803 - parameter names are dataset
     return goalpost(EPI_MSWGEN, *PINNED_GOALPOSTS)
 
 
-PINNED_DEFINITION = dataclasses.replace(registry.get("MSWGEN"), observed_score=score_mswgen_pinned, goalposts=PINNED_GOALPOSTS)
+PINNED_DEFINITION = dataclasses.replace(registry.baseline("MSWGEN"), observed_score=score_mswgen_pinned, goalposts=PINNED_GOALPOSTS)
 
 
 @pytest.fixture(scope="module")
@@ -105,10 +105,10 @@ def test_the_live_source_is_declared_unavailable_not_supported():
 
 
 def test_golden_file_records_the_legacy_facts():
-    registry.get("MSWGEN").check_against(MetadataCatalog.load())
-    assert CASES["indicator_code"] == "MSWGEN" and CASES["impute_route_exists"] is False and registry.get("MSWGEN").imputation is None
+    registry.baseline("MSWGEN").check_against(MetadataCatalog.load())
+    assert CASES["indicator_code"] == "MSWGEN" and CASES["impute_route_exists"] is False and registry.baseline("MSWGEN").imputation is None
     assert PINNED_GOALPOSTS == (CASES["goalposts"]["lower"], CASES["goalposts"]["upper"]) == (100, 0)
-    assert tuple(registry.get("MSWGEN").goalposts) == (0, 100)  # production precedence (MSWGEN-1)
+    assert tuple(registry.baseline("MSWGEN").goalposts) == (0, 100)  # production precedence (MSWGEN-1)
     assert CASES["goalposts"]["read_from"] == "methodology/sus/wst/mswgen/methodology.md"
 
 

@@ -53,7 +53,7 @@ def normalized():
 
 @cache
 def run():
-    return compute_indicator(registry.get("FATINJ"), normalized().observations)
+    return compute_indicator(registry.baseline("FATINJ"), normalized().observations)
 
 
 def scores():
@@ -113,7 +113,7 @@ def test_coverage_zeros_outliers_and_territories():
 
 
 def test_golden_file_records_the_legacy_facts(indicator_case):
-    definition = registry.get("FATINJ")
+    definition = registry.baseline("FATINJ")
     definition.check_against(CATALOG)
     assert indicator_case["formula"] == "goalpost(ILO_FATINJ, 25, 0)" and indicator_case["methodology_score_function"] == "Score = goalpost(ILO_FATINJ, 25, 0)"
     assert indicator_case["goalposts"] == [25, 0] == list(definition.goalposts)
@@ -131,7 +131,7 @@ def test_scores_match_the_compute_route(indicator_case):
 
 def test_an_empty_dataset_scores_nothing(indicator_case):
     assert indicator_case["empty_dataset"] == {"observed_scores": []}
-    assert compute_indicator(registry.get("FATINJ"), ()).scores == ()
+    assert compute_indicator(registry.baseline("FATINJ"), ()).scores == ()
 
 
 def test_lower_is_better_on_twenty_five_to_zero():

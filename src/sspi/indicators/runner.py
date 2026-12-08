@@ -43,6 +43,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
+from sspi.adjustments import apply_adjustments
 from sspi.errors import InvalidObservationError, ScoreDependencyError
 from sspi.imputation import is_imputed
 from sspi.indicators import registry as default_registry
@@ -128,6 +129,9 @@ def compute_indicator(
     dependencies = _dependency_scores(definition, dependency_scores)
     observations = _canonical(definition, observations, definition.dataset_codes, "observations")
     auxiliary = _canonical(definition, auxiliary, definition.auxiliary_datasets, "auxiliary observations")
+    if definition.observation_adjustments:  # approved outlier rules and the like (sspi.adjustments), before both passes
+        observations = apply_adjustments(definition.observation_adjustments, observations)
+        auxiliary = apply_adjustments(definition.observation_adjustments, auxiliary)
     selected = observations if definition.observation_filter is None else tuple(o for o in observations if definition.observation_filter(o))
     observed = score_indicator(selected, definition.code, definition.observed_score, definition.unit, definition.computed_series)
     if definition.imputation is None:

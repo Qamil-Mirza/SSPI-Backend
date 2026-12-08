@@ -37,12 +37,12 @@ FIXTURE_COUNTRIES = {"ALB", "AUT", "BRA", "CHE", "CHN", "DEU", "IND", "JPN", "KE
 @pytest.fixture(scope="module", params=sorted(CASES))
 def case(request):
     code = request.param
-    return code, load_cases(INDICATOR_CASES[code]), compute_indicator(registry.get(code), observations(code), SSPI67)
+    return code, load_cases(INDICATOR_CASES[code]), compute_indicator(registry.baseline(code), observations(code), SSPI67)
 
 
 def test_golden_file_records_the_legacy_facts(case):
     code, golden, _ = case
-    definition, expected = registry.get(code), EXPECTED[code]
+    definition, expected = registry.baseline(code), EXPECTED[code]
     definition.check_against(MetadataCatalog.load())
     assert golden["indicator_code"] == code and golden["impute_route_exists"] is True and definition.imputes
     assert golden["formula"] == expected["formula"] and golden["goalposts"] == expected["goalposts"] == list(definition.goalposts)
@@ -93,7 +93,7 @@ def test_final_identity_set_and_classification(case):
 
 
 def test_nrgint_behaviour():
-    result = compute_indicator(registry.get("NRGINT"), observations("NRGINT"))
+    result = compute_indicator(registry.baseline("NRGINT"), observations("NRGINT"))
     assert (min(s.year for s in result.observed_scores), max(s.year for s in result.observed_scores)) == (1990, 2024)  # no year filter
     (carried,) = result.imputed_scores  # the one country whose series stops before 2023
     assert (carried.country_code, carried.year, carried.provenance["source_year"], carried.provenance["imputation_distance"]) == ("VIR", 2023, 2022, 1)
@@ -108,7 +108,7 @@ def test_nrgint_behaviour():
 
 
 def test_airpol_behaviour():
-    result = compute_indicator(registry.get("AIRPOL"), observations("AIRPOL"), SSPI67)
+    result = compute_indicator(registry.baseline("AIRPOL"), observations("AIRPOL"), SSPI67)
     observed_countries = {s.country_code for s in result.observed_scores}
     assert observed_countries == FIXTURE_COUNTRIES and {s.year for s in result.observed_scores} == set(range(2010, 2024))
     by_method = {}
@@ -129,7 +129,7 @@ def test_airpol_behaviour():
 
 
 def test_without_a_recipient_list_no_reference_class_score_is_produced():
-    result = compute_indicator(registry.get("AIRPOL"), observations("AIRPOL"))
+    result = compute_indicator(registry.baseline("AIRPOL"), observations("AIRPOL"))
     assert Counter(s.provenance["imputation_method"] for s in result.imputed_scores) == {"Backward Extrapolation": 140}
 
 

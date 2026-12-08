@@ -67,6 +67,6 @@ def normalized():
 
 @cache
 def run(indicator):
-    definition = registry.get(indicator)
+    definition = registry.baseline(indicator)
     observations = [o for code in definition.dataset_codes for o in normalized()[code].observations]
     return compute_indicator(definition, observations)

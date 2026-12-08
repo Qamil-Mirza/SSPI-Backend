@@ -84,8 +84,8 @@ def test_inputs_are_omitted_by_default_and_a_tuple_of_dicts_on_request():
     df = scores_frame([s], include_inputs=True)
     assert list(df.columns) == [*INDICATOR_DTYPES, "inputs"]
     assert df["inputs"][0] == (
-        {"dataset_code": "UNSDG_FRSHWT", "value": 71.29881, "unit": "PERCENT", "imputed": False, "imputation_method": None},
-        {"dataset_code": "UNSDG_MARINE", "value": 36.56867346153846, "unit": "PERCENT", "imputed": True, "imputation_method": "ImputeReferenceClassAverage"},
+        {"dataset_code": "UNSDG_FRSHWT", "value": 71.29881, "unit": "PERCENT", "imputed": False, "imputation_method": None, "adjusted_by": ()},
+        {"dataset_code": "UNSDG_MARINE", "value": 36.56867346153846, "unit": "PERCENT", "imputed": True, "imputation_method": "ImputeReferenceClassAverage", "adjusted_by": ()},
     )
 
 

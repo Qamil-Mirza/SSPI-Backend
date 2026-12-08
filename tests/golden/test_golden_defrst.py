@@ -35,7 +35,7 @@ CASES = load_cases(INDICATOR_CASES["DEFRST"])
 VARIANTS = {v["name"]: v for v in CASES["variants"]}
 PARITY_VARIANT = "without_are_source_rows"
 # The legacy impute route, kept unregistered (production precedence, DEFRST-4: production stores no DEFRST imputation).
-LEGACY_DEFINITION = dataclasses.replace(registry.get("DEFRST"), imputation=LEGACY_IMPUTATION)
+LEGACY_DEFINITION = dataclasses.replace(registry.baseline("DEFRST"), imputation=LEGACY_IMPUTATION)
 
 
 class _BulkClient:
@@ -58,10 +58,10 @@ def observations_for(variant_name):
 
 def test_golden_file_records_the_legacy_facts():
     assert CASES["indicator_code"] == "DEFRST" and CASES["impute_route_exists"] is True
-    assert CASES["goalposts"] == [-20.0, 40.0] == list(registry.get("DEFRST").goalposts)
+    assert CASES["goalposts"] == [-20.0, 40.0] == list(registry.baseline("DEFRST").goalposts)
     assert CASES["level_year_filter"] == ">= 2000"
     assert tuple(CASES["reference_class_recipients"]) == REFERENCE_CLASS_RECIPIENTS
-    assert registry.get("DEFRST").auxiliary_datasets == () and registry.get("DEFRST").recipient_group is None
+    assert registry.baseline("DEFRST").auxiliary_datasets == () and registry.baseline("DEFRST").recipient_group is None
 
 
 def test_current_source_case_is_resolved_by_imputing_only_without_observed_data():

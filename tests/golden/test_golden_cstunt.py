@@ -53,7 +53,7 @@ from tests.golden.parity import (
 )
 
 # The pinned commit's impute route, kept unregistered (production precedence, CSTUNT-4); this file is its parity evidence.
-LEGACY_DEFINITION = dataclasses.replace(registry.get("CSTUNT"), imputation=cstunt.LEGACY_IMPUTATION)
+LEGACY_DEFINITION = dataclasses.replace(registry.baseline("CSTUNT"), imputation=cstunt.LEGACY_IMPUTATION)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 UNSDG_FIXTURES = {"verbatim": FIXTURES / "unsdg" / "2_2_1_sample.json", "synthetic_gaps": FIXTURES / "unsdg" / "2_2_1_synthetic_gaps.json"}
@@ -112,7 +112,7 @@ def test_golden_file_records_the_legacy_facts():
     definition = LEGACY_DEFINITION
     assert CASES["indicator_code"] == "CSTUNT" and CASES["impute_route_exists"] is True and definition.imputes
     # production precedence (CSTUNT-4): the registered CSTUNT is observed-only; the route below is kept, not registered
-    assert registry.get("CSTUNT").imputation is None and registry.get("CSTUNT").auxiliary_datasets == ()
+    assert registry.baseline("CSTUNT").imputation is None and registry.baseline("CSTUNT").auxiliary_datasets == ()
     assert CASES["goalposts"] == [50, 0] == list(definition.goalposts)  # lower > upper: less stunting is better
     assert CASES["formula"] == "goalpost(UNSDG_CSTUNT, 50, 0)" and CASES["methodology_score_function"] == "Score = goalpost(UNSDG_CSTUNT, 50, 0)"
     assert CASES["unit"] == cstunt.UNIT == definition.unit == "%"

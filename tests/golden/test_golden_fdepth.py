@@ -31,7 +31,7 @@ SSPI67 = set(CountryCatalog.load().group("SSPI67").members)
 @pytest.fixture(scope="module")
 def result():
     observations = normalized()
-    return compute_indicator(registry.get("FDEPTH"), observations["WB_CREDIT"].observations + observations["WB_DPOSIT"].observations)
+    return compute_indicator(registry.baseline("FDEPTH"), observations["WB_CREDIT"].observations + observations["WB_DPOSIT"].observations)
 
 
 def scores(result):
@@ -95,7 +95,7 @@ def test_the_deposit_series_is_bank_deposits_from_the_frozen_gfdd_database():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("FDEPTH")
+    definition = registry.baseline("FDEPTH")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(WB_CREDIT, 0, 200) / 2 + goalpost(WB_DPOSIT, 0, 100) / 2"
     assert CASES["input_goalposts"] == {"WB_CREDIT": list(fdepth.CREDIT_GOALPOSTS), "WB_DPOSIT": list(fdepth.DEPOSIT_GOALPOSTS)}
@@ -133,7 +133,7 @@ def test_countries_with_only_one_input_are_never_scored_in_those_years(result):
 def test_nothing_is_imputed(result):
     assert result.imputed_scores == () and CASES["imputed_scores"] == []
     assert not any(is_imputed(s) for s in result.scores) and all(s.provenance == {} for s in result.scores)
-    assert not registry.get("FDEPTH").imputes and INOPERATIVE_IMPUTE_ROUTES == {"FDEPTH": "FDEPTH-1"}
+    assert not registry.baseline("FDEPTH").imputes and INOPERATIVE_IMPUTE_ROUTES == {"FDEPTH": "FDEPTH-1"}
 
 
 def test_scores_are_half_credit_and_half_deposits(result):
@@ -172,7 +172,7 @@ def test_the_legacy_impute_route_raises_on_every_input_and_stores_nothing():
 
 def test_an_empty_dataset_scores_nothing():
     assert CASES["empty_dataset"]["observed_scores"] == []
-    empty = compute_indicator(registry.get("FDEPTH"), ())
+    empty = compute_indicator(registry.baseline("FDEPTH"), ())
     assert empty.scores == () and empty.unscored == ()
 
 

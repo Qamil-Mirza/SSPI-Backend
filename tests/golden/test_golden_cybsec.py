@@ -145,7 +145,7 @@ def test_b_corrected_normalization_matches_the_legacy_rows_with_only_the_correct
 
 def test_c_legacy_scoring_of_the_corrected_rows_is_reproduced_exactly():
     result = normalize_itu_dataset(CATALOG.dataset("ITU_CYBSEC"), itu_file(builder("itu").build("original_unmatched_names")))
-    scored = compute_indicator(registry.get("CYBSEC"), result.observations)
+    scored = compute_indicator(registry.baseline("CYBSEC"), result.observations)
     expected = CASES["corrected_variants"]["original_unmatched_names"]
     assert_parity("CYBSEC scores, approved correction", score_records(scored.observed_scores, imputation=False), expected["scores"])
     assert len(scored.observed_scores) == 80 and scored.imputed_scores == () and expected["incomplete_identities"] == []
@@ -182,7 +182,7 @@ def test_the_local_file_client_refuses_a_missing_or_changed_file(tmp_path):
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("CYBSEC")
+    definition = registry.baseline("CYBSEC")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(ITU_CYBSEC, 0, 1)" == CASES["methodology_score_function"].replace("Score = ", "")
     assert CASES["goalposts"] == [0, 1] == list(definition.goalposts)
@@ -207,4 +207,4 @@ def test_the_score_function_matches_the_legacy_lambda_on_edge_inputs(case):
 
 def test_an_empty_dataset_scores_nothing():
     assert CASES["empty_dataset"] == {"observed_scores": []}
-    assert compute_indicator(registry.get("CYBSEC"), ()).scores == ()
+    assert compute_indicator(registry.baseline("CYBSEC"), ()).scores == ()

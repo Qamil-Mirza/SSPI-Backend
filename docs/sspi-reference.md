@@ -142,7 +142,9 @@ matches, so an empty result still has them.
   indicator score underneath, for that country and year, is imputed.
 - `inputs` on an indicator row is a tuple of small dicts, one per value the
   score was computed from: `dataset_code`, `value`, `unit`, `imputed`,
-  `imputation_method`.
+  `imputation_method`, `adjusted_by`. `adjusted_by` names the approved
+  decisions (outlier rules) that changed the value before scoring, and is
+  `()` for an unchanged value; see [CONTRIBUTING](../CONTRIBUTING.md#add-an-outlier-rule).
 - `inputs` on an item row is a dict: `children` (the codes actually averaged)
   and `imputed_indicators` (the imputed indicators underneath).
 - `provenance` on an observation records where the value came from (source

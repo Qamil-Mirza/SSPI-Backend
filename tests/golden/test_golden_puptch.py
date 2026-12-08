@@ -66,7 +66,7 @@ def normalized():
 
 @cache
 def run():
-    return compute_indicator(registry.get("PUPTCH"), normalized().observations)
+    return compute_indicator(registry.baseline("PUPTCH"), normalized().observations)
 
 
 @pytest.fixture(scope="module")
@@ -111,7 +111,7 @@ def test_skipped_areas_missing_values_and_coverage_match_legacy(dataset_case):
 
 
 def test_golden_file_records_the_legacy_facts(indicator_case):
-    definition = registry.get("PUPTCH")
+    definition = registry.baseline("PUPTCH")
     definition.check_against(CATALOG)
     assert indicator_case["formula"] == "goalpost(WB_PUPTCH, 40, 9)" and indicator_case["methodology_score_function"] == "Score = goalpost(WB_PUPTCH, 40, 9)"
     assert indicator_case["goalposts"] == [40, 9] == list(definition.goalposts)

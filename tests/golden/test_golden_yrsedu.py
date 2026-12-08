@@ -67,7 +67,7 @@ def normalized():
 
 @cache
 def run():
-    return compute_indicator(registry.get("YRSEDU"), normalized().observations)
+    return compute_indicator(registry.baseline("YRSEDU"), normalized().observations)
 
 
 @pytest.fixture(scope="module")
@@ -115,7 +115,7 @@ def test_the_legacy_cleaner_drops_every_zero_although_uis_marks_it_nil(dataset_c
 
 
 def test_golden_file_records_the_legacy_facts(indicator_case):
-    definition = registry.get("YRSEDU")
+    definition = registry.baseline("YRSEDU")
     definition.check_against(CATALOG)
     assert indicator_case["formula"] == "goalpost(UIS_YRSEDU, 6, 12)" == indicator_case["methodology_score_function"].removeprefix("Score = ")
     assert indicator_case["goalposts"] == [6, 12] == list(definition.goalposts)

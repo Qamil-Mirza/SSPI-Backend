@@ -72,7 +72,7 @@ def normalized(dataset):
 
 @cache
 def run(indicator):
-    return compute_indicator(registry.get(indicator), normalized(CASES[indicator][0]).observations)
+    return compute_indicator(registry.baseline(indicator), normalized(CASES[indicator][0]).observations)
 
 
 @pytest.fixture(scope="module", params=sorted(CASES))
@@ -123,7 +123,7 @@ def test_dropped_values_and_coverage_match_legacy(case):
 def test_golden_files_record_the_legacy_facts(case):
     code, _, golden = case
     dataset, _, _, unit, goalposts, *_ = CASES[code]
-    definition, module = registry.get(code), MODULES[code]
+    definition, module = registry.baseline(code), MODULES[code]
     definition.check_against(CATALOG)
     assert golden["formula"] == f"goalpost({dataset}, {goalposts[0]}, {goalposts[1]})" == golden["methodology_score_function"].removeprefix("Score = ")
     assert golden["goalposts"] == goalposts == list(definition.goalposts)
@@ -161,7 +161,7 @@ def test_final_identity_set_classification_and_provenance(case):
     identities = [(s.country_code, s.year) for s in result.scores]
     assert len(identities) == len(set(identities)) == CASES[code][6] + CASES[code][7] and set(identities) == legacy and result.unscored == ()
     assert all(s.provenance == {} for s in result.scores)  # imputation is on the input, never on the score
-    formula = registry.get(code).observed_score
+    formula = registry.baseline(code).observed_score
     for s in result.imputed_scores:
         (source,) = s.inputs
         assert source.provenance["imputed"] is True and s.score == formula(source.value)
@@ -171,7 +171,7 @@ def test_final_identity_set_classification_and_provenance(case):
 
 
 def test_enrpri_is_a_plain_series_fill_with_no_reference_class():
-    definition = registry.get("ENRPRI")
+    definition = registry.baseline("ENRPRI")
     assert definition.imputation == SeriesFillThenScore(enrpri.score_enrpri, (2000, 2023)) and definition.imputation.listed_recipients == ()
     result = run("ENRPRI")
     assert Counter(s.inputs[0].provenance["imputation_method"] for s in result.imputed_scores) == {"Linear Interpolation": 132, "Forward Extrapolation": 104, "Backward Extrapolation": 22}
@@ -190,7 +190,7 @@ def test_enrpri_is_a_plain_series_fill_with_no_reference_class():
 
 def test_enrsec_reference_class_is_the_flat_mean_of_every_row_for_china_and_nigeria():
     golden = load_cases(INDICATOR_CASES["ENRSEC"])
-    definition = registry.get("ENRSEC")
+    definition = registry.baseline("ENRSEC")
     assert definition.imputation == SeriesFillThenScore(enrsec.score_enrsec, (2000, 2023), listed_recipients=("CHN", "NGA"))
     rows = normalized("UIS_ENRSEC").observations
     mean = sum(o.value for o in rows) / len(rows)  # every country, every year from 1970, unweighted

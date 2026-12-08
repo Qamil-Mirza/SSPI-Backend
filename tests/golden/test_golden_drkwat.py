@@ -22,7 +22,7 @@ CASES = load_cases(INDICATOR_CASES["DRKWAT"])
 
 
 def result():
-    return compute_indicator(registry.get("DRKWAT"), normalized()["WB_DRKWAT"].observations)
+    return compute_indicator(registry.baseline("DRKWAT"), normalized()["WB_DRKWAT"].observations)
 
 
 def test_dataset_is_the_jmp_safely_managed_drinking_water_share():
@@ -41,7 +41,7 @@ def test_observations_match_the_legacy_cleaner_exactly():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("DRKWAT")
+    definition = registry.baseline("DRKWAT")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(WB_DRKWAT, 0, 100)" and CASES["methodology_score_function"] == "Score = goalpost(WB_DRKWAT, 0, 100)"
     assert CASES["goalposts"] == [0, 100] == list(definition.goalposts)
@@ -69,4 +69,4 @@ def test_scores_are_the_share_on_zero_to_one_hundred():
     s = {(x.country_code, x.year): x.score for x in result().scores}
     assert s[("MYS", 2023)] == 0.9462046640002271 and s[("AUT", 2023)] == 0.9889399713691059 and s[("USA", 2023)] == 0.975661860919937
     assert s[("GBR", 2000)] == s[("KWT", 2023)] == 1.0 and s[("GBR", 2023)] == 0.9983197037953011 and s[("TZA", 2000)] == 1.28395845752752 / 100
-    assert CASES["empty_dataset"]["observed_scores"] == [] and compute_indicator(registry.get("DRKWAT"), ()).scores == ()
+    assert CASES["empty_dataset"]["observed_scores"] == [] and compute_indicator(registry.baseline("DRKWAT"), ()).scores == ()

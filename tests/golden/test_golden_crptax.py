@@ -65,7 +65,7 @@ def normalized():
 
 @cache
 def run():
-    return compute_indicator(registry.get("CRPTAX"), normalized().observations)
+    return compute_indicator(registry.baseline("CRPTAX"), normalized().observations)
 
 
 def scores():
@@ -123,7 +123,7 @@ def test_reported_zero_rates_are_kept():
 
 
 def test_golden_file_records_the_legacy_facts(indicator_case):
-    definition = registry.get("CRPTAX")
+    definition = registry.baseline("CRPTAX")
     definition.check_against(CATALOG)
     assert indicator_case["formula"] == "goalpost(TF_CRPTAX, 0, 40)" == indicator_case["methodology_score_function"].removeprefix("Score = ")
     assert indicator_case["goalposts"] == [0, 40] == list(definition.goalposts)
@@ -198,5 +198,5 @@ def test_crptax_1_the_combined_rate_is_scored_not_the_2018_static_central_rate()
 
 def test_an_empty_dataset_scores_nothing_as_in_legacy(indicator_case):
     assert indicator_case["empty_dataset"] == {"observed_scores": [], "imputed_scores": [], "legacy_impute_error": None}
-    empty = compute_indicator(registry.get("CRPTAX"), ())
+    empty = compute_indicator(registry.baseline("CRPTAX"), ())
     assert empty.scores == () and empty.unscored == ()

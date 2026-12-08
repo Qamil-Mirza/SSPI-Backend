@@ -183,7 +183,7 @@ def test_the_client_downloads_every_pinned_edition_and_refuses_changed_bytes():
 
 
 def test_golden_file_records_the_legacy_facts():
-    definition = registry.get("SECAPP")
+    definition = registry.baseline("SECAPP")
     definition.check_against(CATALOG)
     assert CASES["formula"] == "goalpost(FSI_SECAPP, 10, 0)" == CASES["methodology_score_function"].replace("Score = ", "") == CHARACTERIZATION["formula"]
     assert CASES["goalposts"] == [10, 0] == list(definition.goalposts)
@@ -208,4 +208,4 @@ def test_the_score_function_matches_the_legacy_lambda_on_edge_inputs(case):
 
 def test_an_empty_dataset_scores_nothing():
     assert CASES["empty_dataset"] == {"observed_scores": []}
-    assert compute_indicator(registry.get("SECAPP"), ()).scores == ()
+    assert compute_indicator(registry.baseline("SECAPP"), ()).scores == ()

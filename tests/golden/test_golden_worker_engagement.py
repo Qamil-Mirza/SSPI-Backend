@@ -30,12 +30,12 @@ SSPI67 = set(CountryCatalog.load().group("SSPI67").members)
 @pytest.fixture(scope="module", params=sorted(CASES))
 def case(request):
     code = request.param
-    return code, load_cases(INDICATOR_CASES[code]), compute_indicator(registry.get(code), observations(code))
+    return code, load_cases(INDICATOR_CASES[code]), compute_indicator(registry.baseline(code), observations(code))
 
 
 def test_golden_file_records_the_legacy_facts(case):
     code, golden, _ = case
-    definition, expected, module = registry.get(code), EXPECTED[code], MODULES[code]
+    definition, expected, module = registry.baseline(code), EXPECTED[code], MODULES[code]
     definition.check_against(MetadataCatalog.load())
     assert golden["indicator_code"] == code and golden["impute_route_exists"] is True and definition.imputes
     assert golden["formula"] == expected["formula"] and golden["methodology_score_function"] == f"Score = {expected['formula']}"
@@ -76,7 +76,7 @@ def test_final_identity_set_classification_and_provenance(case):
     assert len(identities) == len(set(identities)) == EXPECTED[code]["observed"] + EXPECTED[code]["imputed"] and set(identities) == legacy
     assert result.unscored == ()
     assert all(s.provenance == {} for s in result.scores)  # imputation is on the input, never on the score
-    formula = registry.get(code).observed_score
+    formula = registry.baseline(code).observed_score
     for s in result.imputed_scores:
         (source,) = s.inputs
         assert source.provenance["imputed"] is True and source.provenance["imputation_distance"] >= 1 and s.score == formula(source.value)
@@ -92,7 +92,7 @@ def methods(result):
 
 
 def test_employ_series_fill_behaviour():
-    result = compute_indicator(registry.get("EMPLOY"), observations("EMPLOY"))
+    result = compute_indicator(registry.baseline("EMPLOY"), observations("EMPLOY"))
     by_method = methods(result)
     assert {m: len(v) for m, v in by_method.items()} == {"Forward Extrapolation": 510, "Backward Extrapolation": 1073, "Linear Interpolation": 993}
     assert max(s.year for s in by_method["Forward Extrapolation"]) == 2023 and min(s.year for s in by_method["Backward Extrapolation"]) == 2000
@@ -107,7 +107,7 @@ def test_employ_series_fill_behaviour():
 
 
 def test_colbar_series_fill_behaviour():
-    result = compute_indicator(registry.get("COLBAR"), observations("COLBAR"))
+    result = compute_indicator(registry.baseline("COLBAR"), observations("COLBAR"))
     by_method = methods(result)
     assert {m: len(v) for m, v in by_method.items()} == {"Forward Extrapolation": 583, "Backward Extrapolation": 711, "Linear Interpolation": 217}
     assert (min(s.year for s in result.imputed_scores), max(s.year for s in result.imputed_scores)) == (2000, 2023)
