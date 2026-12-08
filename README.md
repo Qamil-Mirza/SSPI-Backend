@@ -6,15 +6,14 @@ and read back as pandas DataFrames.
 
 ## Quick setup
 
-You need Python 3.12 or newer, `git`, and Docker Desktop (or a PostgreSQL
-server of your own). On macOS or Linux, from the repository folder:
+You need Python 3.12 or newer, `git`, and Docker Desktop. On macOS or Linux, from the repository folder:
 
 ```bash
 scripts/setup.sh --demo        # a few minutes the first time; --demo also downloads and scores BIODIV
 source .venv/bin/activate      # in every new terminal
 ```
 
-The script does five things and says what it is doing at each step:
+The script does five things:
 
 1. finds Python 3.12 or newer;
 2. creates the virtual environment `.venv` and installs the package into it;
