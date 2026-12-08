@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from tests.golden.parity import assert_parity
+from tests.golden.parity import REGRESSION_FIT_MAX_ULPS, assert_parity, fit_noise_ulps, within_fit_noise
 
 
 def record(country, year, score, unit="Index"):
@@ -42,3 +42,42 @@ def test_order_and_duplicates_fail():
         assert_parity("x", list(reversed(LEGACY)), LEGACY)
     with pytest.raises(AssertionError, match="duplicate"):
         assert_parity("x", LEGACY + [LEGACY[0]], LEGACY)
+
+
+# --- regression fits: the one place a tolerance applies (parity.py) ---------------------------
+
+
+def steps(value, n):
+    for _ in range(abs(n)):
+        value = math.nextafter(value, math.inf if n > 0 else -math.inf)
+    return value
+
+
+def predicted(score, value, lower=70, upper=20):
+    return {"country_code": "SGP", "year": 2024, "score": score, "value": value, "unit": "Coefficient", "lower_goalpost": lower, "upper_goalpost": upper}
+
+
+def test_fit_noise_is_counted_in_units_in_the_last_place():
+    assert fit_noise_ulps(0.5, 0.5) == 0 and fit_noise_ulps(steps(0.5, 2), 0.5) == 2
+    assert fit_noise_ulps(steps(0.6, -3), 0.6) == 3 and REGRESSION_FIT_MAX_ULPS == 4
+
+
+def test_fit_noise_passes_and_anything_larger_fails():
+    assert within_fit_noise(steps(0.6319038133391379, 4), 0.6319038133391379)
+    assert not within_fit_noise(steps(0.6319038133391379, 5), 0.6319038133391379)
+    assert not within_fit_noise(0.6319038133391379 * (1 + 1e-12), 0.6319038133391379)  # far below any change of goalpost or feature
+
+
+def test_fit_noise_parity_tolerates_only_score_and_implied_value():
+    score = 0.4
+    legacy = [predicted(score, (20 - 70) * score + 70)]
+    noisy = steps(score, 2)
+    assert_parity("x", [predicted(noisy, (20 - 70) * noisy + 70)], legacy, fit_noise=True)
+    with pytest.raises(AssertionError, match="legacy parity broken"):
+        assert_parity("x", [predicted(noisy, (20 - 70) * noisy + 70)], legacy)  # off by default
+    with pytest.raises(AssertionError, match="differs in"):
+        assert_parity("x", [predicted(noisy, (20 - 70) * noisy + 70, lower=60)], legacy, fit_noise=True)  # a goalpost is exact
+    with pytest.raises(AssertionError, match="differs in"):
+        assert_parity("x", [dict(predicted(noisy, (20 - 70) * noisy + 70), unit="%")], legacy, fit_noise=True)
+    with pytest.raises(AssertionError, match="differs in"):
+        assert_parity("x", [predicted(steps(score, 5), (20 - 70) * steps(score, 5) + 70)], legacy, fit_noise=True)

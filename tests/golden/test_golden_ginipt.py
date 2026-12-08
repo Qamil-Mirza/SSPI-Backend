@@ -15,7 +15,10 @@ and WID fixtures, stage by stage:
 old virtualenv at the pinned commit, running the legacy cleaners,
 ``compute_ishrat``, ``compute_ginipt`` and ``impute_ginipt`` themselves, with
 the legacy scikit-learn fit observed through a recording subclass. Every
-comparison is exact; no tolerance.
+comparison is exact, except the regression's outputs (E, G and the fitted
+values in I): the least-squares result depends on the machine's linear-algebra
+library and CPU, so they are compared within ``REGRESSION_FIT_MAX_ULPS``
+(see parity.py).
 """
 
 import pytest
@@ -26,7 +29,7 @@ from sspi.indicators import IndicatorDefinition, compute_indicator, registry
 from sspi.indicators.ginipt import FEATURE_INDICATOR, REGRESSION_DETAILS, REGRESSION_MODEL, SERIES_FILL_YEARS, UNIT, score_ginipt
 from sspi.indicators.strategy import REGRESSION_IMPUTATION, fit_centered_least_squares
 from tests.golden.inequality import wb_observations, wid_observations
-from tests.golden.parity import INDICATOR_CASES, INTENTIONAL_DIVERGENCES, PENDING_METHODOLOGY_DECISIONS, assert_parity, legacy_inconsistency, load_cases, score_level_records
+from tests.golden.parity import INDICATOR_CASES, INTENTIONAL_DIVERGENCES, PENDING_METHODOLOGY_DECISIONS, assert_parity, legacy_inconsistency, load_cases, score_level_records, within_fit_noise
 
 CASES = load_cases(INDICATOR_CASES["GINIPT"])
 REGRESSION = CASES["regression"]
@@ -127,10 +130,10 @@ def test_training_set_is_the_inner_join_the_legacy_fit_saw(result, ishrat):
     assert len({t["country_code"] for t in training}) == 62 and {t["year"] for t in training} <= set(range(2000, 2025))
 
 
-def test_fitted_parameters_equal_the_legacy_sklearn_fit_exactly():
+def test_fitted_parameters_equal_the_legacy_sklearn_fit():
     coefficient, intercept = fit_centered_least_squares((t["feature_score"] for t in REGRESSION["training"]), (t["target_score"] for t in REGRESSION["training"]))
-    assert coefficient == REGRESSION["coefficient"] == 0.6319038133391379
-    assert intercept == REGRESSION["intercept"] == 0.520623232586591
+    assert (REGRESSION["coefficient"], REGRESSION["intercept"]) == (0.6319038133391379, 0.520623232586591)  # legacy sklearn on macOS
+    assert within_fit_noise(coefficient, REGRESSION["coefficient"]) and within_fit_noise(intercept, REGRESSION["intercept"])
 
 
 # --- F, G: predictions ------------------------------------------------------------------------
@@ -146,7 +149,7 @@ def test_prediction_identities_and_inputs_match_legacy(predicted):
     legacy = REGRESSION["prediction_inputs"]
     assert [(s.country_code, s.year) for s in predicted] == [(p["country_code"], p["year"]) for p in legacy]
     assert [s.provenance["feature_score"] for s in predicted] == [p["feature_score"] for p in legacy]
-    assert [s.provenance["raw_prediction"] for s in predicted] == [p["raw_prediction"] for p in legacy]
+    assert all(within_fit_noise(s.provenance["raw_prediction"], p["raw_prediction"]) for s, p in zip(predicted, legacy, strict=True))
     assert len(predicted) == 100 and {s.year for s in predicted} == set(range(2000, 2025))  # every ISHRAT year, 2024 included (GINIPT-3)
 
 
@@ -155,7 +158,7 @@ def test_predicted_scores_match_the_impute_route(predicted):
     for record, score in zip(score_level_records(predicted), predicted):
         lower, upper = score.provenance["goalposts"]
         new.append(dict(record, value=score.provenance["implied_value"], lower_goalpost=lower, upper_goalpost=upper))
-    assert_parity("GINIPT regression-predicted scores", new, REGRESSION["predicted_scores"])
+    assert_parity("GINIPT regression-predicted scores", new, REGRESSION["predicted_scores"], fit_noise=True)
     assert all(0.0 <= s.score <= 1.0 for s in predicted)
 
 
@@ -180,7 +183,8 @@ def test_classification_and_stage_provenance(result, series_fill, predicted):
         assert s.provenance["imputation_method"] == REGRESSION_IMPUTATION == "RegressionImputation" and s.provenance["imputation_distance"] == 0
         assert s.provenance["feature_indicator"] == "ISHRAT" and s.provenance["regression_model"] == REGRESSION_MODEL
         assert s.provenance["training_score_count"] == 1077 and s.provenance["imputation_details"] == REGRESSION_DETAILS
-        assert s.provenance["coefficient"] == REGRESSION["coefficient"] and s.provenance["intercept"] == REGRESSION["intercept"]
+        assert within_fit_noise(s.provenance["coefficient"], REGRESSION["coefficient"]) and within_fit_noise(s.provenance["intercept"], REGRESSION["intercept"])
+        assert s.score == min(1.0, max(0.0, s.provenance["raw_prediction"])) and s.provenance["raw_prediction"] == s.provenance["coefficient"] * s.provenance["feature_score"] + s.provenance["intercept"]
 
 
 def test_the_complete_run_refuses_without_ishrat_scores():

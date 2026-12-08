@@ -65,21 +65,38 @@ that nothing is imputed.
 
 ## Float comparison
 
-Exact equality, everywhere. Legacy and new run the same arithmetic in the
-same order on the same inputs, so results are bit-identical; the BIODIV
-formulas keep the legacy summation order for this reason. No tolerance is
-used today.
+Exact equality, everywhere but one place. Legacy and new run the same
+arithmetic in the same order on the same inputs, so results are
+bit-identical; the BIODIV formulas keep the legacy summation order for this
+reason.
 
-GINIPT's regression fallback is the one place where the legacy arithmetic
-ran inside a library (scikit-learn's `LinearRegression`, which centers the
-data and calls LAPACK `gelsd`). The new backend performs the same steps
-with `numpy.linalg.lstsq` and reproduces the legacy coefficient, intercept
-and all predictions bit for bit on the committed fixture; the textbook
-covariance-over-variance formula does not (it differs by one or two units
-in the last place). The comparison is exact. Because the result comes from
-LAPACK, a different BLAS/LAPACK build could in principle round differently;
-if that ever happens the parity test will say so, and the remedy is to be
-decided then, not pre-empted with a tolerance.
+### Regression fits across platforms
+
+The one exception is the regression fallback of GINIPT and CSTUNT, the one
+place where the legacy arithmetic ran inside a library (scikit-learn's
+`LinearRegression`, which centers the data and calls LAPACK `gelsd`). The
+new backend performs the same steps with `numpy.linalg.lstsq`; the textbook
+covariance-over-variance formula would differ by one or two units in the
+last place.
+
+LAPACK's result depends on the linear-algebra library and the CPU. On
+macOS on Apple silicon, where the golden files were generated, the new
+backend reproduces the legacy coefficient, intercept and every prediction
+bit for bit. On Linux (OpenBLAS, which CI uses) and on an Intel Mac it
+differs by up to 2 units in the last place, and so does legacy itself: production, a
+Linux server, matches legacy-on-Linux, not the Mac golden files
+([GINIPT-4](methodology-conflicts.md)).
+
+So the regression outputs, and only those (coefficient, intercept, raw
+predictions, predicted scores and their implied values), are compared
+within `REGRESSION_FIT_MAX_ULPS` = 4 units in the last place on every
+machine (`within_fit_noise` and `assert_parity(..., fit_noise=True)` in
+`tests/golden/parity.py`). Implied
+values (lower + score × range) are measured in units of the goalpost
+range, because the subtraction cancels digits. Training sets, identities,
+feature scores, provenance and every other score stay exact. Four units in
+the last place is about 1e-15 on a score; a different goalpost, feature or
+formula moves it by many orders of magnitude more.
 
 If a future indicator cannot be bit-identical, for example because the
 legacy code used a library that orders a sum differently, use the tightest
@@ -211,7 +228,7 @@ the suite.
 | DEFRST | `defrst_cases.json` (pinned commit); production: `defrst_production_cases.json` | `test_golden_defrst.py`, `test_golden_production.py` | no | DEFRST-1, DEFRST-2, DEFRST-3, DEFRST-4 |
 | CARBON | `carbon_cases.json` (pinned commit); production: `carbon_production_cases.json` | `test_golden_carbon.py`, `test_golden_production.py` | yes | CARBON-1, CARBON-2, CARBON-3 |
 | ISHRAT | `ishrat_cases.json` | `test_golden_ishrat.py` | no | none known |
-| GINIPT | `ginipt_cases.json` | `test_golden_ginipt.py` | yes | GINIPT-1, GINIPT-2, GINIPT-3 |
+| GINIPT | `ginipt_cases.json` | `test_golden_ginipt.py` | yes | GINIPT-1, GINIPT-2, GINIPT-3, GINIPT-4 |
 | EMPLOY | `employ_cases.json` | `test_golden_worker_engagement.py` | yes | EMPLOY-1, EMPLOY-2 |
 | COLBAR | `colbar_cases.json` | `test_golden_worker_engagement.py` | yes | COLBAR-1, COLBAR-2 |
 | ALTNRG | `altnrg_cases.json` | `test_golden_altnrg.py` | yes | ALTNRG-1, ALTNRG-2 |
@@ -828,8 +845,9 @@ exact:
 | Coefficient, intercept | 1.1494583602006676, 0.39946324246142784 | 0.9346435547945705, 0.49488710839619365 |
 | Predicted scores | 609 for 10 economies, 1960–2025 | 675 for 11 (Pakistan added) |
 
-The coefficient and intercept equal the legacy sklearn fit bit for bit. The
-legacy route fails, and so does the new one (`ImputationError`, nothing
+The coefficient and intercept equal the legacy sklearn fit bit for bit on
+Apple-silicon macOS, and within 4 units in the last place elsewhere ([Regression fits
+across platforms](#regression-fits-across-platforms)). The legacy route fails, and so does the new one (`ImputationError`, nothing
 written), when there is no `UNSDG_CSTUNT` row (`IndexError`), no GDP row or
 no country without stunting data (`KeyError: 'Score'`); the golden file
 records the three legacy errors.

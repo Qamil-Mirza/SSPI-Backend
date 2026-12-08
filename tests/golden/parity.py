@@ -12,8 +12,12 @@ Normal test runs need neither the legacy repository nor a network.
 
 Comparison is exact equality, floats included: both sides run the same
 arithmetic in the same order on the same inputs, so any difference is a real
-difference. No tolerance is applied anywhere. If a future indicator needs
-one, pass it explicitly at that call site and document why in
+difference. The one exception is the output of a least-squares fit (CSTUNT's
+and GINIPT's regression imputation): LAPACK's result depends on the machine's
+linear-algebra library, so legacy itself gives different last digits on
+different machines. Those values, and only those, are compared within
+``REGRESSION_FIT_MAX_ULPS`` (``within_fit_noise``, ``assert_parity(...,
+fit_noise=True)``); see "Regression fits across platforms" in
 ``docs/indicator-migration.md``.
 
 This module is deliberately small: two registers, a loader, record builders
@@ -23,6 +27,7 @@ and one comparison that explains what differs.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -539,12 +544,52 @@ def summary(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return {"count": len(records), "countries": sorted({r["country_code"] for r in records}), "years": (min(years), max(years)) if years else None}
 
 
-def assert_parity(what: str, new: Sequence[dict[str, Any]], legacy: Sequence[dict[str, Any]], identity: Sequence[str] = SCORE_IDENTITY) -> None:
+REGRESSION_FIT_MAX_ULPS = 4
+"""How far a least-squares fit's outputs may move between machines, in units
+in the last place. The golden files hold the results of macOS on Apple
+silicon, which this backend reproduces exactly there. Linux numpy builds
+(OpenBLAS) and Intel-Mac numpy were measured at most 2 units away on every
+CSTUNT and GINIPT fit. A change of goalpost, feature or formula moves these
+values by many orders of magnitude more."""
+
+
+def within_fit_noise(new: float, legacy: float, *, scale: float | None = None) -> bool:
+    """True when a regression output differs from legacy by no more than the
+    machine-to-machine noise of the least-squares fit (``REGRESSION_FIT_MAX_ULPS``)."""
+    return fit_noise_ulps(new, legacy, scale=scale) <= REGRESSION_FIT_MAX_ULPS
+
+
+def fit_noise_ulps(new: float, legacy: float, *, scale: float | None = None) -> float:
+    """``|new - legacy|`` in units in the last place of ``scale`` (by default the
+    larger of the two magnitudes)."""
+    if new == legacy:
+        return 0.0
+    reference = max(abs(new), abs(legacy)) if scale is None else abs(scale)
+    return abs(new - legacy) / math.ulp(reference)
+
+
+def _fields_within_fit_noise(new: dict[str, Any], legacy: dict[str, Any]) -> bool:
+    """Regression-predicted score records: ``score`` within fit noise, ``value``
+    (lower + score x range) within fit noise of the goalpost range, and every
+    other field exactly equal."""
+    if set(new) != set(legacy) or any(new[f] != legacy[f] for f in new if f not in ("score", "value")):
+        return False
+    goalpost_range = abs(legacy["upper_goalpost"] - legacy["lower_goalpost"])
+    return within_fit_noise(new["score"], legacy["score"]) and within_fit_noise(new["value"], legacy["value"], scale=goalpost_range)
+
+
+def assert_parity(what: str, new: Sequence[dict[str, Any]], legacy: Sequence[dict[str, Any]], identity: Sequence[str] = SCORE_IDENTITY, *, fit_noise: bool = False) -> None:
     """Exact parity of two record lists, with a failure message that says
     which identities are missing, which are extra and which fields differ.
 
     Both lists must already be in identity order, so order is compared too.
+    ``fit_noise=True`` is for regression-predicted scores only: their score
+    and implied value may differ by the fit's machine-to-machine noise
+    (``REGRESSION_FIT_MAX_ULPS``); everything else stays exact.
     """
+
+    def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
+        return a == b or (fit_noise and _fields_within_fit_noise(a, b))
 
     def key(record: dict[str, Any]) -> tuple:
         return tuple(record[name] for name in identity)
@@ -560,12 +605,12 @@ def assert_parity(what: str, new: Sequence[dict[str, Any]], legacy: Sequence[dic
         problems.append(f"{len(missing)} identities in legacy but not produced: {missing[:10]}")
     if extra:
         problems.append(f"{len(extra)} identities produced but not in legacy: {extra[:10]}")
-    differing = [k for k in sorted(set(new_by) & set(legacy_by)) if new_by[k] != legacy_by[k]]
+    differing = [k for k in sorted(set(new_by) & set(legacy_by)) if not same(new_by[k], legacy_by[k])]
     for k in differing[:10]:
         fields = sorted(f for f in set(new_by[k]) | set(legacy_by[k]) if new_by[k].get(f) != legacy_by[k].get(f))
         problems.append(f"{k} differs in {fields}: " + "; ".join(f"{f} new={new_by[k].get(f)!r} legacy={legacy_by[k].get(f)!r}" for f in fields))
     if len(differing) > 10:
         problems.append(f"... and {len(differing) - 10} more differing identities")
-    if not problems and list(new) != list(legacy):
+    if not problems and [key(r) for r in new] != [key(r) for r in legacy]:
         problems.append("same records in a different order")
     assert not problems, f"{what}: legacy parity broken (new {summary(new)}, legacy {summary(legacy)})\n  - " + "\n  - ".join(problems)

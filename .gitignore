@@ -6,3 +6,4 @@ __pycache__/
 
 # WHO GHO data kept for local, opt-in validation only; never committed (docs/data-governance-review.md, GOV-1)
 /local-data/
+build/

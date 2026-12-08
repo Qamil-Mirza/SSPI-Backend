@@ -123,6 +123,7 @@ The full review that followed (every registered indicator on production's clean 
 | GINIPT-1 | The World Bank Gini series mixes income-based and consumption-based surveys and is not specifically "after taxes" | unresolved |
 | GINIPT-2 | The 2018 static GINIPT values for some countries do not come from the World Bank series | unresolved |
 | GINIPT-3 | GINIPT imputation and prediction cover more years than the usual 2000–2023 window | unresolved |
+| GINIPT-4 | The regression fallback's last digits depend on the machine that runs it | unresolved |
 | EMPLOY-1 | The indicator is described as ages 25–54 (and was labour force participation); the executable series is employment-to-population, ages 15–64 | unresolved |
 | EMPLOY-2 | Imputed EMPLOY scores carry the unit label "Tax Rate" | unresolved |
 | COLBAR-1 | Country-by-country imputations are listed in the methodology file but not implemented | unresolved |
@@ -1200,6 +1201,46 @@ Relevant legacy files:
 Relevant new-backend files:
 - `src/sspi/indicators/ginipt.py`, `src/sspi/imputation.py`, `src/sspi/indicators/strategy.py`
 - `tests/golden/ginipt_cases.json`, `tests/golden/test_golden_ginipt.py`
+
+
+---
+
+## GINIPT-4 — The regression fallback's last digits depend on the machine that runs it
+
+Status: unresolved
+
+Summary for the methodology team:
+- Problem: GINIPT's regression fallback (and CSTUNT's, which production never ran; CSTUNT-4) fits a least-squares line with LAPACK. LAPACK's result depends on the linear-algebra library the machine uses, so the same data gives a coefficient that differs in the 16th significant digit on a Mac (Apple Accelerate) and on Linux (OpenBLAS), and even between OpenBLAS versions and CPUs. Legacy has the same property: legacy run on a Mac (where the golden files were made) and legacy run on the Linux production server give different last digits. There is no single exact legacy answer to reproduce. The differences are about 1e-16 on a 0–1 score; no published figure changes.
+- Potential direction A: keep the library fit and accept the machine-to-machine noise. The tests compare the regression outputs within 4 units in the last place.
+- Potential direction B: replace the library fit with a fixed sequence of Python float operations, so every machine stores the same digits. Its digits would match neither the Mac nor the Linux legacy output exactly.
+
+Current executable behavior:
+- Legacy: `regression_imputation` fits `sklearn.linear_model.LinearRegression`, which centers the data and calls LAPACK `gelsd` through scipy.
+- New backend: `fit_centered_least_squares` performs the same steps with `numpy.linalg.lstsq`. On macOS on Apple silicon it equals the legacy fit bit for bit; on Linux numpy and on an Intel Mac it differs by up to 2 units in the last place (measured on the committed fixtures with four numpy builds and on GitHub Actions).
+
+Conflicting evidence:
+- The golden files were generated in the legacy virtualenv on macOS arm64 (scikit-learn 1.9.0, scipy 1.18.0, Accelerate).
+- Production ran legacy on a Linux server. Refitting production's own stored ISHRAT and GINIPT scores (`local-data/production/2026-11-09/`, 1,059 training rows) reproduces production's 96 regression-predicted GINIPT scores 96 of 96 with legacy scikit-learn on x86-64 OpenBLAS, and 65 of 96 on macOS (the other 31 one unit in the last place away). The new backend on x86-64 gives 72 or 96 of 96 depending on the numpy build. This corrects the 2026-11-09 validation summary, which counted GINIPT's replay as exact including its imputations.
+
+Implementation decision in the new backend:
+- The fit is unchanged. The parity tests compare the coefficient, intercept, raw predictions, predicted scores and implied values within `REGRESSION_FIT_MAX_ULPS` (4) units in the last place on every machine (`tests/golden/parity.py`). Everything else stays exact.
+
+Reason:
+- Contributors and CI run Linux; a test that only passes on one vendor's library would fail for them without any change of methodology. Choosing a machine-independent fit (direction B) changes stored digits and is a methodology decision.
+
+Potential impact:
+- Committed fixture: 100 GINIPT regression-predicted scores; 609 (verbatim) and 675 (synthetic gaps) CSTUNT regression-predicted scores. Each may differ from the golden value by at most 4 units in the last place depending on the machine; observed: at most 2.
+- Production snapshot of 2026-11-09: 96 regression-predicted GINIPT scores; see the refit above.
+
+Question for methodology review:
+- Is machine-dependent noise in the 16th digit of regression-predicted scores acceptable (direction A), or should the fit be made machine-independent (direction B)?
+
+Relevant legacy files:
+- `sspi_flask_app/api/resources/utilities.py` (`regression_imputation`), `sspi_flask_app/api/core/sspi/ms/neq/ginipt.py`
+
+Relevant new-backend files:
+- `src/sspi/indicators/strategy.py` (`fit_centered_least_squares`), `src/sspi/indicators/ginipt.py`, `src/sspi/indicators/cstunt.py`
+- `tests/golden/parity.py`, `tests/golden/test_golden_ginipt.py`, `tests/golden/test_golden_cstunt.py`, `tests/db/test_inequality_end_to_end.py`
 
 ---
 

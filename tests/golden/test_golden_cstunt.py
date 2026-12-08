@@ -22,7 +22,10 @@ synthetic variant with year values blanked that exercises it
 the old virtualenv at the pinned commit, running the registered legacy
 cleaners and the ``compute_cstunt`` / ``impute_cstunt`` view functions
 themselves, with the legacy scikit-learn fit observed through a recording
-subclass. Every comparison is exact; no tolerance.
+subclass. Every comparison is exact, except the regression's outputs (the
+fitted parameters, predictions and predicted scores): the least-squares
+result depends on the machine's linear-algebra library, so they are compared
+within ``REGRESSION_FIT_MAX_ULPS`` (see parity.py).
 """
 
 import dataclasses
@@ -48,6 +51,7 @@ from tests.golden.parity import (
     assert_parity,
     legacy_inconsistency,
     load_cases,
+    within_fit_noise,
     observation_record,
     score_level_records,
 )
@@ -233,11 +237,11 @@ def test_training_set_is_the_inner_join_the_legacy_fit_saw(variant):
 
 
 @pytest.mark.parametrize("variant", VARIANTS)
-def test_fitted_parameters_equal_the_legacy_sklearn_fit_exactly(variant):
+def test_fitted_parameters_equal_the_legacy_sklearn_fit(variant):
     regression = CASES[variant]["regression"]
     coefficient, intercept = fit_centered_least_squares((t["feature_score"] for t in regression["training"]), (t["target_score"] for t in regression["training"]))
-    assert (coefficient, intercept) == (regression["coefficient"], regression["intercept"])
-    assert (coefficient, intercept) == {"verbatim": (1.1494583602006676, 0.39946324246142784), "synthetic_gaps": (0.9346435547945705, 0.49488710839619365)}[variant]
+    assert within_fit_noise(coefficient, regression["coefficient"]) and within_fit_noise(intercept, regression["intercept"])
+    assert (regression["coefficient"], regression["intercept"]) == {"verbatim": (1.1494583602006676, 0.39946324246142784), "synthetic_gaps": (0.9346435547945705, 0.49488710839619365)}[variant]
 
 
 # --- F, G: predictions -------------------------------------------------------------------------
@@ -259,7 +263,7 @@ def test_prediction_identities_and_inputs_match_legacy(variant):
     new = predicted(variant)
     assert [(s.country_code, s.year) for s in new] == [(p["country_code"], p["year"]) for p in legacy]
     assert [s.provenance["feature_score"] for s in new] == [p["feature_score"] for p in legacy]
-    assert [s.provenance["raw_prediction"] for s in new] == [p["raw_prediction"] for p in legacy]
+    assert all(within_fit_noise(s.provenance["raw_prediction"], p["raw_prediction"]) for s, p in zip(new, legacy, strict=True))
 
 
 @pytest.mark.parametrize("variant", VARIANTS)
@@ -268,7 +272,7 @@ def test_predicted_scores_match_the_impute_route(variant):
     for record, score in zip(score_level_records(predicted(variant)), predicted(variant)):
         lower, upper = score.provenance["goalposts"]
         new.append(dict(record, value=score.provenance["implied_value"], lower_goalpost=lower, upper_goalpost=upper))
-    assert_parity(f"CSTUNT regression-predicted scores ({variant})", new, CASES[variant]["regression"]["predicted_scores"])
+    assert_parity(f"CSTUNT regression-predicted scores ({variant})", new, CASES[variant]["regression"]["predicted_scores"], fit_noise=True)
     assert all(0.0 <= s.score <= 1.0 and s.unit == "%" for s in predicted(variant))  # the observed scores' unit
 
 
@@ -280,7 +284,8 @@ def test_cstunt_2_predictions_cover_every_gdp_year():
     s = scores()
     assert s[("CHE", 2024)].provenance["feature_score"] == 1.0  # 107,702 dollars: the GDP goalpost clamps at 100,000
     assert s[("LUX", 2023)].provenance["feature_score"] == 1.0 and s[("LUX", 2023)].score == s[("CHE", 2024)].score
-    assert s[("AUT", 2023)].score == min(1.0, s[("AUT", 2023)].provenance["feature_score"] * CASES["verbatim"]["regression"]["coefficient"] + CASES["verbatim"]["regression"]["intercept"])
+    austria_2023 = s[("AUT", 2023)].provenance
+    assert s[("AUT", 2023)].score == min(1.0, austria_2023["feature_score"] * austria_2023["coefficient"] + austria_2023["intercept"])
 
 
 # --- H: final set, classification, provenance --------------------------------------------------
@@ -303,7 +308,8 @@ def test_final_identity_set_classification_and_provenance(variant):
         assert s.provenance["imputation_method"] == REGRESSION_IMPUTATION and s.provenance["imputation_distance"] == 0
         assert s.provenance["feature_indicator"] == "WB_GDP_PERCAP_CURPRICE_USD" and s.provenance["feature_transform"] == "goalpost(WB_GDP_PERCAP_CURPRICE_USD, 0, 100000)"
         assert s.provenance["regression_model"] == cstunt.REGRESSION_MODEL and s.provenance["imputation_details"] == cstunt.REGRESSION_DETAILS
-        assert (s.provenance["coefficient"], s.provenance["intercept"], s.provenance["training_score_count"]) == (regression["coefficient"], regression["intercept"], len(regression["training"]))
+        assert within_fit_noise(s.provenance["coefficient"], regression["coefficient"]) and within_fit_noise(s.provenance["intercept"], regression["intercept"])
+        assert s.provenance["training_score_count"] == len(regression["training"])
 
 
 # --- I: where the legacy route fails, nothing is written -----------------------------------------

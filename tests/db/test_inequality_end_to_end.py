@@ -25,6 +25,7 @@ from sspi.facade import DATASET_DTYPES, INDICATOR_DTYPES
 from sspi.ingestion import WIDClient, WorldBankClient
 from sspi.ingestion.wid import ARCHIVES
 from sspi.ingestion.worldbank import BASE_URL
+from tests.golden.parity import within_fit_noise
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 GOLDEN = Path(__file__).parents[1] / "golden"
@@ -145,10 +146,13 @@ def test_ginipt_workflow(db):
     malaysia = {r.year: r.imputed for r in ginipt.itertuples() if r.country_code == "MYS"}
     assert malaysia[2011] is False and malaysia[2012] is True and malaysia[2023] is True  # 2011 observed; 2012 interpolated; 2023 carried forward from 2021
 
-    # exact legacy parity of everything stored
+    # legacy parity of everything stored: exact, except the regression-predicted scores (within the fit's machine-to-machine noise, parity.py)
     legacy = {(r["country_code"], r["year"]): r["score"] for key in ("observed_scores", "series_fill_scores") for r in GINIPT_GOLDEN[key]}
-    legacy.update({(r["country_code"], r["year"]): r["score"] for r in GINIPT_GOLDEN["regression"]["predicted_scores"]})
-    assert {(r.country_code, r.year): r.score for r in everything.itertuples()} == legacy and len(everything) == len(legacy) == 3198
+    predicted_legacy = {(r["country_code"], r["year"]): r["score"] for r in GINIPT_GOLDEN["regression"]["predicted_scores"]}
+    stored = {(r.country_code, r.year): r.score for r in everything.itertuples()}
+    assert len(everything) == len(legacy) + len(predicted_legacy) == 3198 and set(stored) == set(legacy) | set(predicted_legacy)
+    assert {k: v for k, v in stored.items() if k in legacy} == legacy
+    assert all(within_fit_noise(stored[k], v) for k, v in predicted_legacy.items())
     observed_ids = {(r["country_code"], r["year"]) for r in GINIPT_GOLDEN["observed_scores"]}
     assert {(r.country_code, r.year) for r in everything.itertuples() if not r.imputed} == observed_ids
 
@@ -157,7 +161,7 @@ def test_ginipt_workflow(db):
     rows = {(r.country_code, r.year): r for r in everything.itertuples()}
     predicted = rows[("SGP", 2024)]
     assert len(predicted.inputs) == 0 and predicted.provenance["imputation_method"] == "RegressionImputation" and predicted.provenance["feature_indicator"] == "ISHRAT"
-    assert predicted.provenance["coefficient"] == GINIPT_GOLDEN["regression"]["coefficient"] and predicted.provenance["training_score_count"] == 1077
+    assert within_fit_noise(predicted.provenance["coefficient"], GINIPT_GOLDEN["regression"]["coefficient"]) and predicted.provenance["training_score_count"] == 1077
     filled = rows[("MYS", 2012)]
     assert filled.provenance == {} and len(filled.inputs) == 1 and filled.inputs[0]["imputation_method"] == "Linear Interpolation"
 

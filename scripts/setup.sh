@@ -38,8 +38,12 @@ fi
 echo "using $("$PYTHON" --version) at $(command -v "$PYTHON")"
 
 step "2/5 Virtual environment (.venv) and the sspi package"
-if [ -x .venv/bin/python ]; then
-  echo ".venv exists; reusing it"
+if [ -x .venv/bin/python ] && ! .venv/bin/python -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then
+  fail ".venv uses $(.venv/bin/python --version 2>&1), but sspi needs Python 3.12 or newer.
+Move it aside and rerun this script, which builds a new one with $("$PYTHON" --version):
+  mv .venv .venv-old && scripts/setup.sh"
+elif [ -x .venv/bin/python ]; then
+  echo ".venv exists ($(.venv/bin/python --version)); reusing it"
 else
   "$PYTHON" -m venv .venv
   echo "created .venv"
